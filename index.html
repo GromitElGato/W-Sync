@@ -266,6 +266,7 @@
       <button class="arr" id="molder" type="button" aria-label="Vorige maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
     </div>
     <div id="walklist"></div>
+    <div id="dbg" style="text-align:center;font-size:.8rem;font-weight:700;opacity:.6;padding:6px 0 0"></div>
     <div class="status" id="walkstatus" role="status" aria-live="polite"></div>
   </div>
 </main>
@@ -572,6 +573,9 @@
     viewIdx = Math.min(Math.max(viewIdx, oldest), cur);
     $('mtitle').textContent = new Date(Math.floor(viewIdx / 12), viewIdx % 12, 1)
       .toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
+    // Tijdelijke controleregel: appversie en aantal wandelingen met een plaats uit de sheet
+    var metPlaats = walkData.filter(function (w) { return w.p && w.p !== '-'; }).length;
+    $('dbg').textContent = 'app v45 \u00B7 ' + metPlaats + ' van ' + walkData.length + ' met plaats';
     $('molder').disabled = viewIdx <= oldest;
     $('mnewer').disabled = viewIdx >= cur;
     var shown = 0, list = [];
