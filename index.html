@@ -527,7 +527,8 @@
     var km = (Number(w.m) / 1000).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' km';
     m.textContent = (pw.time ? pw.time + ' \u00B7 ' : '') + km;
     left.appendChild(d); left.appendChild(m);
-    var place = placeFrom(w.n);
+    // Eerst de plaats uit kolom "Plaats" van de sheet, anders afgeleid uit de naam; "-" betekent: geen plaats
+    var place = (w.p && w.p !== '-') ? w.p : placeFrom(w.n);
     if (place) {
       var pl = document.createElement('div'); pl.className = 'p';
       var ns0 = 'http://www.w3.org/2000/svg';
