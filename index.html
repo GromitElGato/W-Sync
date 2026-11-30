@@ -14,7 +14,7 @@
 <style>
   :root {
     color-scheme: light;
-    --orange: #fc4c02; --fill: #ffd84d; --green: #2fe05a; --inset: 14px; --ink: #111111; --paper: #ffffff;
+    --orange: #fc4c02; --fill: #ff9a5c; --green: #2fe05a; --inset: 14px; --ink: #111111; --paper: #ffffff;
     --ok: #0b3d1c; --ok-bg: #dff5e5; --ok-line: #14692f;
     --err: #6e0f09; --err-bg: #fde8e6; --err-line: #a8261d;
   }
@@ -551,10 +551,14 @@
       .toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
     $('molder').disabled = viewIdx <= oldest;
     $('mnewer').disabled = viewIdx >= cur;
-    var shown = 0;
+    var shown = 0, list = [];
     walkData.forEach(function (w) {
       var pw = parseWalk(w.d);
-      if (!pw || monthIdx(pw.date.getFullYear(), pw.date.getMonth()) !== viewIdx) return;
+      if (pw && monthIdx(pw.date.getFullYear(), pw.date.getMonth()) === viewIdx) list.push(w);
+    });
+    // walkData staat van recent naar oud. Huidige maand: zo laten. Voorbije maanden: van oud naar recent.
+    if (viewIdx < cur) list.reverse();
+    list.forEach(function (w) {
       var c = walkCard(w);
       if (c) { box.appendChild(c); shown++; }
     });
