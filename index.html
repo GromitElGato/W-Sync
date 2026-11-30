@@ -14,7 +14,7 @@
 <style>
   :root {
     color-scheme: light;
-    --orange: #fc4c02; --fill: #ff9a5c; --green: #2fe05a; --inset: 14px; --ink: #111111; --paper: #ffffff;
+    --orange: #fc4c02; --fill: #ff9a5c; --green: #017531; --inset: 14px; --ink: #111111; --paper: #ffffff;
     --ok: #0b3d1c; --ok-bg: #dff5e5; --ok-line: #14692f;
     --err: #6e0f09; --err-bg: #fde8e6; --err-line: #a8261d;
   }
@@ -36,6 +36,26 @@
     transform: scaleX(0); transform-origin: left center; pointer-events: none;
   }
   .top.holding .topfill { animation: hold 2s linear forwards; }
+  /* Tijdens het indrukken: tekst "Synchronisatie laden". Zwarte laag + witte laag die met dezelfde veeg
+     als het groen zichtbaar wordt, zodat de tekst pas wit wordt wanneer het groen hem raakt. */
+  .top.holding #lbl { visibility: hidden; }
+  .topwait {
+    display: none; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    padding: calc(44px + env(safe-area-inset-top, 0px)) 24px 34px;
+  }
+  .top.holding .topwait { display: block; }
+  .topwait.white h2 { color: #fff; }
+  .dots { margin-left: 0; }
+  .dots i {
+    display: inline-block; width: .24em; height: .24em; margin-left: .14em; border-radius: 50%;
+    background: currentColor; opacity: .25; animation: dot 1.2s ease-in-out infinite;
+  }
+  .dots i:nth-child(2) { animation-delay: .2s; }
+  .dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes dot { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-.14em); } }
+  .topwait.white { clip-path: inset(0 100% 0 0); }
+  .top.holding .topwait.white { animation: wipe 2s linear forwards; }
+  @keyframes wipe { to { clip-path: inset(0 0 0 0); } }
   .topin { position: relative; z-index: 1; }
   .topin { min-height: 100px; max-width: 632px; margin: 0 auto; display: flex; align-items: center; justify-content: flex-start; gap: 24px; padding: 0 calc(632px - var(--w, 632px) + var(--inset)) 0 var(--inset); }
   h2 {
@@ -221,6 +241,8 @@
     <h2 id="lbl">Kies je schoenen.</h2>
     <button class="sync" id="go" type="button" disabled aria-label="Synchroniseren (houd 2 seconden ingedrukt)"><span class="lbl" id="golbl"></span></button>
   </div>
+  <div class="topwait" aria-hidden="true"><div class="topin"><h2>Synchronisatie<br>laden<span class="dots"><i></i><i></i><i></i></span></h2></div></div>
+  <div class="topwait white" aria-hidden="true"><div class="topin"><h2>Synchronisatie<br>laden<span class="dots"><i></i><i></i><i></i></span></h2></div></div>
 </header>
 <main>
   <div id="setup" hidden>
