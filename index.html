@@ -230,12 +230,23 @@
     flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; text-align: center;
     padding: 8px 4px; font-weight: 900; font-size: 2.1rem; text-transform: capitalize;
   }
-  .mt { gap: 6px; }
+  .mt { gap: 8px; }
   .msel {
-    -webkit-appearance: none; appearance: none; background: none; color: #fff; border: 0; border-radius: 10px;
-    font: inherit; font-weight: 900; font-size: 2.1rem; text-transform: capitalize; text-align: center;
-    padding: 6px 8px; margin: 0; cursor: pointer; min-width: 0; text-align-last: center;
+    -webkit-appearance: none; appearance: none; color: #fff; border: 3px solid rgba(255,255,255,.35); border-radius: 12px;
+    background-color: rgba(255,255,255,.14);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 8px center; background-size: 20px 20px;
+    font: inherit; font-weight: 900; font-size: 1.9rem; text-transform: capitalize; text-align: left;
+    padding: 6px 34px 6px 12px; margin: 0; cursor: pointer; min-width: 0;
   }
+  .mnow {
+    flex: none; width: 52px; height: 52px; display: grid; place-items: center; padding: 0;
+    background: var(--orange); color: var(--ink); border: 3px solid #fff; border-radius: 50%; cursor: pointer;
+  }
+  .mnow svg { width: 28px; height: 28px; display: block; }
+  .mnow:active:not([disabled]) { background: #fff; }
+  .mnow[disabled] { opacity: .3; cursor: default; }
+  .mnow:focus-visible { outline: 5px solid var(--orange); outline-offset: 2px; }
   .msel option { color: #000; background: #fff; font-size: 1.2rem; text-transform: capitalize; }
   .msel:active { background: #333; }
   .msel:focus-visible { outline: 5px solid var(--orange); outline-offset: -2px; }
@@ -271,7 +282,7 @@
   <div id="walkview" hidden>
     <div class="mnav">
       <button class="arr" id="mnewer" type="button" aria-label="Volgende maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
-      <div class="mt"><select class="msel" id="msel" aria-label="Maand"></select><select class="msel" id="ysel" aria-label="Jaar"></select></div>
+      <div class="mt"><button class="mnow" id="mnow" type="button" aria-label="Terug naar huidige maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button><select class="msel" id="msel" aria-label="Maand"></select><select class="msel" id="ysel" aria-label="Jaar"></select></div>
       <button class="arr" id="molder" type="button" aria-label="Vorige maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
     </div>
     <div id="walklist"></div>
@@ -597,6 +608,7 @@
     ms.value = vm;
     $('molder').disabled = viewIdx <= oldest;
     $('mnewer').disabled = viewIdx >= cur;
+    $('mnow').disabled = viewIdx === cur;
     var shown = 0, list = [];
     walkData.forEach(function (w) {
       var pw = parseWalk(w.d);
@@ -675,6 +687,7 @@
   // Rechts = een maand terug, links = een maand vooruit
   $('molder').onclick = function () { viewIdx--; renderWalks(); };
   $('mnewer').onclick = function () { viewIdx++; renderWalks(); };
+  $('mnow').onclick = function () { viewIdx = curIdx(); renderWalks(); };
   $('msel').onchange = function () { viewIdx = monthIdx(+$('ysel').value, +this.value); renderWalks(); };
   $('ysel').onchange = function () { viewIdx = monthIdx(+this.value, +$('msel').value); renderWalks(); };
 
