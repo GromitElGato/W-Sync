@@ -230,6 +230,15 @@
     flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; text-align: center;
     padding: 8px 4px; font-weight: 900; font-size: 2.1rem; text-transform: capitalize;
   }
+  .mt { gap: 6px; }
+  .msel {
+    -webkit-appearance: none; appearance: none; background: none; color: #fff; border: 0; border-radius: 10px;
+    font: inherit; font-weight: 900; font-size: 2.1rem; text-transform: capitalize; text-align: center;
+    padding: 6px 8px; margin: 0; cursor: pointer; min-width: 0; text-align-last: center;
+  }
+  .msel option { color: #000; background: #fff; font-size: 1.2rem; text-transform: capitalize; }
+  .msel:active { background: #333; }
+  .msel:focus-visible { outline: 5px solid var(--orange); outline-offset: -2px; }
   .empty { font-weight: 800; font-size: 1.2rem; text-align: center; padding: 20px 0; }
   [hidden] { display: none !important; }
 </style>
@@ -262,7 +271,7 @@
   <div id="walkview" hidden>
     <div class="mnav">
       <button class="arr" id="mnewer" type="button" aria-label="Volgende maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
-      <div class="mt" id="mtitle" aria-live="polite"></div>
+      <div class="mt"><select class="msel" id="msel" aria-label="Maand"></select><select class="msel" id="ysel" aria-label="Jaar"></select></div>
       <button class="arr" id="molder" type="button" aria-label="Vorige maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
     </div>
     <div id="walklist"></div>
@@ -570,8 +579,22 @@
       if (p) oldest = Math.min(oldest, monthIdx(p.date.getFullYear(), p.date.getMonth()));
     });
     viewIdx = Math.min(Math.max(viewIdx, oldest), cur);
-    $('mtitle').textContent = new Date(Math.floor(viewIdx / 12), viewIdx % 12, 1)
-      .toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
+    var oy = Math.floor(oldest / 12), cy = Math.floor(cur / 12), vy = Math.floor(viewIdx / 12), vm = viewIdx % 12;
+    var ys = $('ysel'), ms = $('msel');
+    ys.innerHTML = '';
+    for (var y = cy; y >= oy; y--) {
+      var yo = document.createElement('option'); yo.value = y; yo.textContent = y; ys.appendChild(yo);
+    }
+    ys.value = vy;
+    if (!ms.options.length) {
+      for (var m = 0; m < 12; m++) {
+        var mo = document.createElement('option'); mo.value = m;
+        mo.textContent = new Date(2000, m, 1).toLocaleDateString('nl-NL', { month: 'long' });
+        ms.appendChild(mo);
+      }
+    }
+    for (var k = 0; k < 12; k++) ms.options[k].disabled = monthIdx(vy, k) < oldest || monthIdx(vy, k) > cur;
+    ms.value = vm;
     $('molder').disabled = viewIdx <= oldest;
     $('mnewer').disabled = viewIdx >= cur;
     var shown = 0, list = [];
@@ -579,8 +602,8 @@
       var pw = parseWalk(w.d);
       if (pw && monthIdx(pw.date.getFullYear(), pw.date.getMonth()) === viewIdx) list.push(w);
     });
-    // walkData staat van recent naar oud. Huidige maand: zo laten. Voorbije maanden: van oud naar recent.
-    if (viewIdx < cur) list.reverse();
+    // walkData staat van recent naar oud. Altijd tonen van oud naar recent.
+    list.reverse();
     list.forEach(function (w) {
       var c = walkCard(w);
       if (c) { box.appendChild(c); shown++; }
@@ -652,6 +675,8 @@
   // Rechts = een maand terug, links = een maand vooruit
   $('molder').onclick = function () { viewIdx--; renderWalks(); };
   $('mnewer').onclick = function () { viewIdx++; renderWalks(); };
+  $('msel').onchange = function () { viewIdx = monthIdx(+$('ysel').value, +this.value); renderWalks(); };
+  $('ysel').onchange = function () { viewIdx = monthIdx(+this.value, +$('msel').value); renderWalks(); };
 
   // ---------- acties ----------
   function loadShoes() {
