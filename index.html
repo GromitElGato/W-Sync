@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=720, viewport-fit=cover">
+<meta name="viewport" content="width=720, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#fc4c02">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -66,10 +66,10 @@
   main { max-width: 680px; margin: 0 auto; padding: 32px 24px 0; }
 
   .shoes { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
-  html, button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  html, body, button { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
   html, body { overscroll-behavior: none; }
   /* Past alles op één scherm, dan staat scrollen (en de bounce) helemaal uit */
-  html.lock, html.lock body { overflow: hidden; touch-action: none; }
+  html.lock, html.lock body { overflow: hidden; }
   .shoe {
     appearance: none; -webkit-appearance: none; text-align: left; cursor: pointer;
     background: var(--paper); color: var(--ink);
@@ -795,6 +795,9 @@
       navigator.serviceWorker.register('sw.js').catch(function () {});
     });
   }
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { e.preventDefault(); });
+  });
 </script>
 </body>
 </html>
