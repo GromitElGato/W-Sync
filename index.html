@@ -222,6 +222,7 @@
     flex: 0 0 96px; min-height: 88px; display: grid; place-items: center; padding: 0;
     background: none; border: 0; color: #fff; cursor: pointer;
   }
+  .mnav .arr { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .mnav .arr svg { width: 40px; height: 40px; display: block; }
   .mnav .arr:active:not([disabled]) { background: #333; }
   .mnav .arr[disabled] { opacity: .3; cursor: default; }
@@ -239,14 +240,6 @@
     font: inherit; font-weight: 900; font-size: 1.9rem; text-transform: capitalize; text-align: left;
     padding: 6px 34px 6px 12px; margin: 0; cursor: pointer; min-width: 0;
   }
-  .mnow {
-    flex: none; width: 52px; height: 52px; display: grid; place-items: center; padding: 0;
-    background: var(--orange); color: var(--ink); border: 3px solid #fff; border-radius: 50%; cursor: pointer;
-  }
-  .mnow svg { width: 28px; height: 28px; display: block; }
-  .mnow:active:not([disabled]) { background: #fff; }
-  .mnow[disabled] { opacity: .3; cursor: default; }
-  .mnow:focus-visible { outline: 5px solid var(--orange); outline-offset: 2px; }
   .msel option { color: #000; background: #fff; font-size: 1.2rem; text-transform: capitalize; }
   .msel:active { background: #333; }
   .msel:focus-visible { outline: 5px solid var(--orange); outline-offset: -2px; }
@@ -282,7 +275,7 @@
   <div id="walkview" hidden>
     <div class="mnav">
       <button class="arr" id="mnewer" type="button" aria-label="Volgende maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
-      <div class="mt"><button class="mnow" id="mnow" type="button" aria-label="Terug naar huidige maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button><select class="msel" id="msel" aria-label="Maand"></select><select class="msel" id="ysel" aria-label="Jaar"></select></div>
+      <div class="mt"><select class="msel" id="msel" aria-label="Maand"></select><select class="msel" id="ysel" aria-label="Jaar"></select></div>
       <button class="arr" id="molder" type="button" aria-label="Vorige maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
     </div>
     <div id="walklist"></div>
@@ -608,7 +601,6 @@
     ms.value = vm;
     $('molder').disabled = viewIdx <= oldest;
     $('mnewer').disabled = viewIdx >= cur;
-    $('mnow').disabled = viewIdx === cur;
     var shown = 0, list = [];
     walkData.forEach(function (w) {
       var pw = parseWalk(w.d);
@@ -685,9 +677,23 @@
   };
   $('tabWalks').onclick = function () { if (tab !== 'walks') openTab('walks'); };
   // Rechts = een maand terug, links = een maand vooruit
-  $('molder').onclick = function () { viewIdx--; renderWalks(); };
-  $('mnewer').onclick = function () { viewIdx++; renderWalks(); };
-  $('mnow').onclick = function () { viewIdx = curIdx(); renderWalks(); };
+  // Kort tikken = één maand; lang indrukken = helemaal naar het einde (renderWalks klemt de waarde vast).
+  function arrow(id, step, farIdx) {
+    var el = $(id), timer = null, fired = false;
+    function stop() { if (timer) { clearTimeout(timer); timer = null; } }
+    el.addEventListener('pointerdown', function () {
+      fired = false; stop();
+      timer = setTimeout(function () { timer = null; fired = true; viewIdx = farIdx; renderWalks(); }, 600);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { el.addEventListener(ev, stop); });
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    el.addEventListener('click', function () {
+      if (fired) { fired = false; return; }
+      viewIdx += step; renderWalks();
+    });
+  }
+  arrow('molder', -1, 0);          // rechts: lang = oudste maand
+  arrow('mnewer', 1, 1e9);         // links: lang = huidige maand
   $('msel').onchange = function () { viewIdx = monthIdx(+$('ysel').value, +this.value); renderWalks(); };
   $('ysel').onchange = function () { viewIdx = monthIdx(+this.value, +$('msel').value); renderWalks(); };
 
