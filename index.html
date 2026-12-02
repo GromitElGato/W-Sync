@@ -210,6 +210,17 @@
     box-shadow: 0 7px 0 var(--ink); font: inherit; font-weight: 900; font-size: 1.35rem;
     text-transform: uppercase; letter-spacing: .04em; transition: transform .08s, box-shadow .08s;
   }
+  .tabsq { flex: 0 0 104px; width: 104px; padding: 0; display: grid; place-items: center; }
+  .tabsq svg { width: 44px; height: 44px; display: block; }
+  .ystat {
+    background: var(--paper); border: 5px solid var(--ink); border-radius: 18px;
+    padding: 18px 20px; margin-bottom: 16px; position: relative; overflow: hidden;
+  }
+  .ystat .bar2 { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fill); }
+  .ystat .row { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  .ystat .y { font-weight: 900; font-size: 1.6rem; }
+  .ystat .k { font-weight: 900; font-size: 1.6rem; }
+  .ystat .n { position: relative; font-weight: 700; font-size: 1.05rem; margin-top: 4px; }
   .tab[aria-selected="true"] { background: var(--fill); }
   .tab:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--ink); }
   .tab:focus-visible { outline: 5px solid var(--orange); outline-offset: 4px; }
@@ -281,12 +292,17 @@
     <div id="walklist"></div>
     <div class="status" id="walkstatus" role="status" aria-live="polite"></div>
   </div>
+
+  <div id="statsview" hidden>
+    <div id="statslist"></div>
+  </div>
 </main>
 
 <div class="bar" id="bar">
   <div class="barin">
     <button class="tab" id="tabShoes" type="button" aria-selected="true">Schoenen</button>
     <button class="tab" id="tabWalks" type="button" aria-selected="false">Wandelingen</button>
+    <button class="tab tabsq" id="tabStats" type="button" aria-selected="false" aria-label="Statistieken"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-8M12 20V5M19 20V9"/></svg></button>
   </div>
 </div>
 
@@ -336,6 +352,7 @@
     $('setup').hidden = false;
     $('appview').hidden = true;
     $('walkview').hidden = true;
+    $('statsview').hidden = true;
     $('bar').hidden = true;
     $('go').hidden = true;
   }
@@ -343,16 +360,19 @@
   var tab = 'shoes';
   function setTab(t) {
     tab = t;
-    $('lbl').textContent = t === 'shoes' ? 'Kies je schoenen.' : 'Wandelingen.';
+    $('lbl').textContent = t === 'shoes' ? 'Kies je schoenen.' : t === 'walks' ? 'Wandelingen.' : 'Statistieken.';
     $('appview').hidden = t !== 'shoes';
     $('bar').hidden = false;
     $('walkview').hidden = t !== 'walks';
+    $('statsview').hidden = t !== 'stats';
     $('go').hidden = t !== 'shoes';
     if (t === 'shoes' && $('shoes').querySelector('.shoe')) measure();
     $('tabShoes').setAttribute('aria-selected', t === 'shoes');
     $('tabWalks').setAttribute('aria-selected', t === 'walks');
+    $('tabStats').setAttribute('aria-selected', t === 'stats');
     document.body.classList.toggle('kmv', t !== 'shoes');
     if (t === 'walks') { viewIdx = curIdx(); loadWalks(); }
+    if (t === 'stats') loadWalks();
   }
 
   // Past alles op één scherm, dan staat scrollen (en de bounce) helemaal uit.
@@ -381,8 +401,8 @@
   function renderShoes(list) {
     var box = $('shoes');
     box.innerHTML = '';
-    var saved = store('shoe');
-    selected = list.indexOf(saved) > -1 ? saved : list[0];
+    // Standaard niets gekozen; een keuze die je net gemaakt hebt blijft staan als de lijst ververst.
+    if (list.indexOf(selected) < 0) selected = null;
     list.forEach(function (name) {
       var b = document.createElement('button');
       b.type = 'button';
@@ -405,14 +425,15 @@
       }
       b.onclick = function () {
         if (busy) return;
-        selected = name; store('shoe', name);
+        selected = name;
         Array.prototype.forEach.call(box.children, function (c) {
           c.setAttribute('aria-checked', c === b);
         });
+        $('go').disabled = cooldown;
       };
       box.appendChild(b);
     });
-    $('go').disabled = cooldown;
+    $('go').disabled = cooldown || !selected;
     measure();
   }
 
@@ -619,10 +640,42 @@
     }
   }
 
+  function renderStats() {
+    var box = $('statslist'); box.innerHTML = '';
+    var sum = {}, cnt = {}, cy = new Date().getFullYear(), oy = cy;
+    walkData.forEach(function (w) {
+      var p = parseWalk(w.d); if (!p) return;
+      var y = p.date.getFullYear();
+      sum[y] = (sum[y] || 0) + (Number(w.m) || 0) / 1000;
+      cnt[y] = (cnt[y] || 0) + 1;
+      oy = Math.min(oy, y);
+    });
+    var max = 0;
+    for (var y = oy; y <= cy; y++) max = Math.max(max, sum[y] || 0);
+    if (!walkData.length) {
+      var e = document.createElement('div'); e.className = 'empty';
+      e.textContent = 'Nog geen wandelingen.'; box.appendChild(e); return;
+    }
+    for (var yy = cy; yy >= oy; yy--) {
+      var km = sum[yy] || 0, n = cnt[yy] || 0;
+      var c = document.createElement('div'); c.className = 'ystat';
+      var bar = document.createElement('span'); bar.className = 'bar2';
+      bar.style.width = (max ? km / max * 100 : 0) + '%';
+      var row = document.createElement('div'); row.className = 'row';
+      var ye = document.createElement('span'); ye.className = 'y'; ye.textContent = yy;
+      var ke = document.createElement('span'); ke.className = 'k'; ke.textContent = fmtKm(km);
+      row.appendChild(ye); row.appendChild(ke);
+      var ne = document.createElement('div'); ne.className = 'n';
+      ne.textContent = n + (n === 1 ? ' wandeling' : ' wandelingen');
+      c.appendChild(bar); c.appendChild(row); c.appendChild(ne);
+      box.appendChild(c);
+    }
+  }
+
   function loadWalks() {
     try { walkData = JSON.parse(store('walks') || '[]'); } catch (e) { walkData = []; }
     var hadCache = walkData.length > 0;
-    if (hadCache) renderWalks();
+    if (hadCache) { renderWalks(); renderStats(); }
     $('walkstatus').className = 'status';
 
     api({ action: 'walks' }).then(function (res) {
@@ -633,6 +686,7 @@
       walkData = res.walks || [];
       store('walks', JSON.stringify(walkData));
       renderWalks();
+      renderStats();
     }).catch(function (e) {
       if (!hadCache) {
         var s = $('walkstatus');
@@ -659,7 +713,8 @@
 
   // Elk scherm krijgt een eigen geschiedenisstap, zodat de terugknop van de telefoon (of veeggebaar) werkt.
   function openTab(t) {
-    history.pushState({ t: t }, '');
+    // Wisselen tussen wandelingen en statistieken vervangt de stap, zodat terug altijd naar schoenen gaat.
+    if (tab === 'shoes') history.pushState({ t: t }, ''); else history.replaceState({ t: t }, '');
     setTab(t);
     window.scrollTo(0, 0);
   }
@@ -667,7 +722,7 @@
   window.addEventListener('popstate', function (e) {
     if (!$('setup').hidden) return;
     var t = e.state && e.state.t;
-    setTab(t === 'walks' ? t : 'shoes');
+    setTab(t === 'walks' || t === 'stats' ? t : 'shoes');
     window.scrollTo(0, 0);
   });
   $('tabShoes').onclick = function () {
@@ -676,6 +731,7 @@
     else { setTab('shoes'); window.scrollTo(0, 0); }
   };
   $('tabWalks').onclick = function () { if (tab !== 'walks') openTab('walks'); };
+  $('tabStats').onclick = function () { if (tab !== 'stats') openTab('stats'); };
   // Rechts = een maand terug, links = een maand vooruit
   // Kort tikken = één maand; lang indrukken = helemaal naar het einde (renderWalks klemt de waarde vast).
   function arrow(id, step, farIdx) {
@@ -739,12 +795,12 @@
       store('last', new Date().toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' }) + ' (' + selected + ')');
       showLast();
       cooldown = true;
-      setTimeout(function () { cooldown = false; $('go').disabled = false; }, 8000);
+      setTimeout(function () { cooldown = false; $('go').disabled = !selected; }, 8000);
     }).catch(function (e) {
       show('err', 'Synchronisatie mislukt', e.message || 'Probeer het opnieuw.');
     }).then(function () {
       busy = false;
-      btn.disabled = cooldown;
+      btn.disabled = cooldown || !selected;
       btn.classList.remove('busy');
       btn.setAttribute('aria-label', 'Synchroniseren (houd 2 seconden ingedrukt)');
     });
