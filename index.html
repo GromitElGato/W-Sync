@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="W-Sync">
 <link rel="manifest" href="manifest.webmanifest?v=3">
-<link rel="icon" type="image/png" href="icon-192.png?v=3">
-<link rel="apple-touch-icon" href="icon-192.png?v=3">
+<link rel="icon" type="image/png" href="icon-192.png?v=5">
+<link rel="apple-touch-icon" href="icon-180.png?v=5">
 <title>W-Sync</title>
 <style>
   :root {
@@ -66,10 +66,12 @@
   main { max-width: 680px; margin: 0 auto; padding: 32px 24px 0; }
 
   .shoes { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+  /* Schuifbalk altijd aanwezig op desktop, zodat de onderbalk nooit een paar pixels opschuift */
+  html { overflow-y: scroll; scrollbar-gutter: stable; }
   html, body, button { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
   html, body { overscroll-behavior: none; }
   /* Past alles op één scherm, dan staat scrollen (en de bounce) helemaal uit */
-  html.lock, html.lock body { overflow: hidden; }
+  @media (hover: none) { html.lock, html.lock body { overflow: hidden; } }
   .shoe {
     appearance: none; -webkit-appearance: none; text-align: left; cursor: pointer;
     background: var(--paper); color: var(--ink);
@@ -211,7 +213,7 @@
     text-transform: uppercase; letter-spacing: .04em; transition: transform .08s, box-shadow .08s;
   }
   .tabsq { flex: 0 0 104px; width: 104px; padding: 0; display: grid; place-items: center; }
-  .tabsq svg { width: 44px; height: 44px; display: block; }
+  .tabsq svg { width: 48px; height: 48px; display: block; }
   .ystat {
     background: var(--paper); border: 5px solid var(--ink); border-radius: 18px;
     padding: 18px 20px; margin-bottom: 16px; position: relative; overflow: hidden;
@@ -302,7 +304,7 @@
   <div class="barin">
     <button class="tab" id="tabShoes" type="button" aria-selected="true">Schoenen</button>
     <button class="tab" id="tabWalks" type="button" aria-selected="false">Wandelingen</button>
-    <button class="tab tabsq" id="tabStats" type="button" aria-selected="false" aria-label="Statistieken"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-8M12 20V5M19 20V9"/></svg></button>
+    <button class="tab tabsq" id="tabStats" type="button" aria-selected="false" aria-label="Statistieken"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="11" width="5.5" height="10" rx="1.6"/><rect x="9.25" y="2" width="5.5" height="19" rx="1.6"/><rect x="16.5" y="7" width="5.5" height="14" rx="1.6"/></svg></button>
   </div>
 </div>
 
@@ -401,6 +403,9 @@
   function renderShoes(list) {
     var box = $('shoes');
     box.innerHTML = '';
+    // BLANCO staat altijd onderaan.
+    var isB = function (n) { return String(n).trim().toUpperCase() === 'BLANCO'; };
+    list = list.filter(function (n) { return !isB(n); }).concat(list.filter(isB));
     // Standaard niets gekozen; een keuze die je net gemaakt hebt blijft staan als de lijst ververst.
     if (list.indexOf(selected) < 0) selected = null;
     list.forEach(function (name) {
@@ -418,7 +423,7 @@
       var skm = document.createElement('span'); skm.className = 'skm';
       skm.setAttribute('data-shoe', name); skm.textContent = kmText(name);
       b.appendChild(skm);
-      if (name === 'BLANCO') {
+      if (String(name).trim().toUpperCase() === 'BLANCO') {
         var hint = document.createElement('small');
         hint.textContent = 'telt niet mee';
         txt.appendChild(hint);
@@ -440,6 +445,7 @@
   // Alle tegels even breed als de langste naam; de gekozen tegel rekt uit naar volle breedte.
   function measure() {
     var box = $('shoes'), root = document.documentElement;
+    var prevW = root.style.getPropertyValue('--w');
     root.style.removeProperty('--w');
     var max = 0;
     Array.prototype.forEach.call(box.querySelectorAll('.shoe'), function (b) {
@@ -459,7 +465,12 @@
       document.querySelector('.topin').appendChild(probe);
       var headMin = Math.ceil(probe.getBoundingClientRect().width) + 24 + 100 + 2 * 14;
       probe.remove();
-      root.style.setProperty('--w', Math.min(632, Math.max(max, headMin)) + 'px');
+      var wv = Math.min(632, Math.max(max, headMin)) + 'px';
+      root.style.setProperty('--w', wv);
+      store('w', wv);
+    } else if (prevW) {
+      // Tab Schoenen is verborgen (alles meet 0): oude waarde terugzetten, anders verspringt de onderbalk.
+      root.style.setProperty('--w', prevW);
     }
   }
   window.addEventListener('resize', function () {
@@ -848,6 +859,7 @@
   };
 
   // ---------- start ----------
+  try { var w0 = store('w'); if (w0) document.documentElement.style.setProperty('--w', w0); } catch (e) {}
   // Sleutel uit de link halen (#k=...), onthouden en uit de adresbalk verwijderen
   try {
     var hm = /[#&]k=([^&]+)/.exec(location.hash);
