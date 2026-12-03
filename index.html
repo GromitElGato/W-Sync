@@ -297,6 +297,7 @@
 
   <div id="statsview" hidden>
     <div id="statslist"></div>
+    <div class="status" id="statsstatus" role="status" aria-live="polite"></div>
   </div>
 </main>
 
@@ -367,7 +368,9 @@
     $('bar').hidden = false;
     $('walkview').hidden = t !== 'walks';
     $('statsview').hidden = t !== 'stats';
-    $('go').hidden = t !== 'shoes';
+    $('go').hidden = false;
+    $('go').setAttribute('aria-label', t === 'shoes' ? 'Synchroniseren (houd 2 seconden ingedrukt)' : 'Vernieuwen vanuit je sheet');
+    goState();
     if (t === 'shoes' && $('shoes').querySelector('.shoe')) measure();
     $('tabShoes').setAttribute('aria-selected', t === 'shoes');
     $('tabWalks').setAttribute('aria-selected', t === 'walks');
@@ -430,15 +433,15 @@
       }
       b.onclick = function () {
         if (busy) return;
-        selected = name;
+        selected = selected === name ? null : name;   // nogmaals aantikken = deselecteren
         Array.prototype.forEach.call(box.children, function (c) {
-          c.setAttribute('aria-checked', c === b);
+          c.setAttribute('aria-checked', c === b && selected === name);
         });
-        $('go').disabled = cooldown;
+        goState();
       };
       box.appendChild(b);
     });
-    $('go').disabled = cooldown || !selected;
+    goState();
     measure();
   }
 
@@ -789,6 +792,45 @@
     });
   }
 
+  // Schoenen: sync-knop (2 sec ingedrukt). Wandelingen/statistieken: tikken vernieuwt de gegevens uit de sheet.
+  var refreshing = false;
+  function goState() {
+    var g = $('go');
+    g.disabled = tab === 'shoes' ? (busy || cooldown || !selected) : (busy || refreshing);
+  }
+
+  function refreshData() {
+    if (refreshing || busy) return;
+    refreshing = true;
+    var btn = $('go'), st = tab === 'stats' ? $('statsstatus') : $('walkstatus');
+    btn.classList.add('busy'); goState();
+    st.className = 'status';
+    Promise.all([api({ action: 'walks' }), api({ action: 'totals' })]).then(function (r) {
+      var w = r[0], t = r[1];
+      if (w.code === 'BAD_KEY' || t.code === 'BAD_KEY') { resetKey('Die sleutel klopt niet. Probeer opnieuw.'); return; }
+      if (!w.success) throw new Error(w.error || 'Onbekende fout');
+      walkData = w.walks || [];
+      store('walks', JSON.stringify(walkData));
+      renderWalks(); renderStats();
+      if (t.success) {
+        store('km', JSON.stringify(t.shoes || []));
+        setKmMap(t.shoes || []);
+        updateShoeKm();
+      }
+      st.className = 'status show ok';
+      st.innerHTML = ''; var h = document.createElement('strong'); h.textContent = 'Bijgewerkt';
+      st.appendChild(h); st.appendChild(document.createTextNode('Gegevens opnieuw opgehaald uit je sheet.'));
+      setTimeout(function () { if (st.classList.contains('ok')) st.className = 'status'; }, 3000);
+    }).catch(function (e) {
+      st.className = 'status show err';
+      st.innerHTML = ''; var h = document.createElement('strong'); h.textContent = 'Vernieuwen mislukt';
+      st.appendChild(h); st.appendChild(document.createTextNode(e.message || 'Probeer het opnieuw.'));
+    }).then(function () {
+      refreshing = false;
+      btn.classList.remove('busy'); goState();
+    });
+  }
+
   function runSync() {
     if (busy || !selected) return;
     busy = true;
@@ -806,12 +848,12 @@
       store('last', new Date().toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' }) + ' (' + selected + ')');
       showLast();
       cooldown = true;
-      setTimeout(function () { cooldown = false; $('go').disabled = !selected; }, 8000);
+      setTimeout(function () { cooldown = false; goState(); }, 8000);
     }).catch(function (e) {
       show('err', 'Synchronisatie mislukt', e.message || 'Probeer het opnieuw.');
     }).then(function () {
       busy = false;
-      btn.disabled = cooldown || !selected;
+      goState();
       btn.classList.remove('busy');
       btn.setAttribute('aria-label', 'Synchroniseren (houd 2 seconden ingedrukt)');
     });
@@ -825,7 +867,7 @@
   }
   function holdStart() {
     var g = $('go');
-    if (holdT || busy || g.disabled || !selected) return;
+    if (tab !== 'shoes' || holdT || busy || g.disabled || !selected) return;
     $('top').classList.add('holding');
     $('status').className = 'status';
     holdT = setTimeout(function () { holdT = null; holdReset(); runSync(); }, HOLD_MS);
@@ -840,7 +882,9 @@
     g.addEventListener('pointerdown', function (e) { if (e.button > 0) return; holdStart(); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { g.addEventListener(ev, holdCancel); });
     g.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    g.addEventListener('click', function () { if (tab !== 'shoes') refreshData(); });
     g.addEventListener('keydown', function (e) {
+      if (tab !== 'shoes') return;
       if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); holdStart(); }
     });
     g.addEventListener('keyup', function (e) { if (e.key === 'Enter' || e.key === ' ') holdCancel(); });
