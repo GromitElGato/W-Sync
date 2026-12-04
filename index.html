@@ -141,8 +141,9 @@
     background: var(--paper); color: var(--ink);
     border: 4px solid var(--ink); box-shadow: 0 5px 0 var(--ink);
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
-    transition: transform .08s, box-shadow .08s;
+    transition: transform .08s, box-shadow .08s, background-color .2s, color .2s;
   }
+  .sync.done { background: var(--green); color: #fff; }
   @keyframes hold { to { transform: scaleX(1); } }
   .sync .lbl { position: relative; display: grid; place-items: center; }
   .sync svg { width: 66px; height: 66px; display: block; }
@@ -302,7 +303,7 @@
   <div class="barin">
     <button class="tab" id="tabShoes" type="button" aria-selected="true">Schoenen</button>
     <button class="tab" id="tabWalks" type="button" aria-selected="false">Wandelingen</button>
-    <button class="tab tabsq" id="tabStats" type="button" aria-selected="false" aria-label="Statistieken"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="11" width="5.5" height="10" rx="1.6"/><rect x="9.25" y="2" width="5.5" height="19" rx="1.6"/><rect x="16.5" y="7" width="5.5" height="14" rx="1.6"/></svg></button>
+    <button class="tab tabsq" id="tabStats" type="button" aria-selected="false" aria-label="Jaartotalen"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="11" width="5.5" height="10" rx="1.6"/><rect x="9.25" y="2" width="5.5" height="19" rx="1.6"/><rect x="16.5" y="7" width="5.5" height="14" rx="1.6"/></svg></button>
   </div>
 </div>
 
@@ -360,7 +361,7 @@
   var tab = 'shoes';
   function setTab(t) {
     tab = t;
-    $('lbl').textContent = t === 'shoes' ? 'Kies je schoenen.' : t === 'walks' ? 'Wandelingen.' : 'Statistieken.';
+    $('lbl').textContent = t === 'shoes' ? 'Kies je schoenen.' : t === 'walks' ? 'Wandelingen.' : 'Jaartotalen.';
     $('appview').hidden = t !== 'shoes';
     $('bar').hidden = false;
     $('walkview').hidden = t !== 'walks';
@@ -794,7 +795,7 @@
   function refreshData() {
     if (refreshing || busy) return;
     refreshing = true;
-    var btn = $('go'), st = tab === 'stats' ? $('statsstatus') : $('walkstatus');
+    var btn = $('go'), st = tab === 'stats' ? $('statsstatus') : $('walkstatus'), ok = false;
     btn.classList.add('busy'); goState();
     st.className = 'status';
     Promise.all([api({ action: 'walks' }), api({ action: 'totals' })]).then(function (r) {
@@ -809,10 +810,7 @@
         setKmMap(t.shoes || []);
         updateShoeKm();
       }
-      st.className = 'status show ok';
-      st.innerHTML = ''; var h = document.createElement('strong'); h.textContent = 'Bijgewerkt';
-      st.appendChild(h); st.appendChild(document.createTextNode('Gegevens opnieuw opgehaald uit je sheet.'));
-      setTimeout(function () { if (st.classList.contains('ok')) st.className = 'status'; }, 3000);
+      ok = true;
     }).catch(function (e) {
       st.className = 'status show err';
       st.innerHTML = ''; var h = document.createElement('strong'); h.textContent = 'Vernieuwen mislukt';
@@ -820,6 +818,10 @@
     }).then(function () {
       refreshing = false;
       btn.classList.remove('busy'); goState();
+      if (ok) {   // klaar: knop licht even groen op
+        btn.classList.add('done');
+        setTimeout(function () { btn.classList.remove('done'); }, 1500);
+      }
     });
   }
 
