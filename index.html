@@ -149,7 +149,7 @@
   .sync svg { width: 66px; height: 66px; display: block; }
   /* Tijdens het synchroniseren draait het icoon mee in de richting van de pijlen (tegen de klok in) */
   .sync.busy .lbl { animation: rr .9s linear infinite; }
-  @keyframes rr { to { transform: rotate(-360deg); } }
+  @keyframes rr { to { transform: rotate(360deg); } }
   .sync:active:not([disabled]) { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
   .sync:focus-visible { outline: 5px solid var(--paper); outline-offset: 4px; }
   .sync[disabled] { background: #d9d9d9; color: #555; box-shadow: 0 5px 0 #8a8a8a; border-color: #8a8a8a; cursor: default; }
@@ -231,7 +231,7 @@
     box-shadow: 0 7px 0 var(--ink);
   }
   .mnav .arr {
-    flex: 0 0 96px; min-height: 88px; display: grid; place-items: center; padding: 0;
+    flex: 0 0 76px; min-height: 88px; display: grid; place-items: center; padding: 0;
     background: none; border: 0; color: #fff; cursor: pointer;
   }
   .mnav .arr { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -243,14 +243,15 @@
     flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; text-align: center;
     padding: 8px 4px; font-weight: 900; font-size: 2.1rem; text-transform: capitalize;
   }
-  .mt { gap: 8px; }
+  .mt { gap: 6px; }
+  .mkm { flex: none; color: #fff; font-weight: 900; font-size: 1.3rem; text-transform: none; white-space: nowrap; padding-left: 2px; }
   .msel {
     -webkit-appearance: none; appearance: none; color: #fff; border: 3px solid rgba(255,255,255,.35); border-radius: 12px;
     background-color: rgba(255,255,255,.14);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");
     background-repeat: no-repeat; background-position: right 8px center; background-size: 20px 20px;
-    font: inherit; font-weight: 900; font-size: 1.9rem; text-transform: capitalize; text-align: left;
-    padding: 6px 34px 6px 12px; margin: 0; cursor: pointer; min-width: 0;
+    font: inherit; font-weight: 900; font-size: 1.6rem; text-transform: capitalize; text-align: left;
+    padding: 6px 28px 6px 10px; margin: 0; cursor: pointer; flex: none;
   }
   .msel option { color: #000; background: #fff; font-size: 1.2rem; text-transform: capitalize; }
   .msel:active { background: #333; }
@@ -286,7 +287,7 @@
   <div id="walkview" hidden>
     <div class="mnav">
       <button class="arr" id="mnewer" type="button" aria-label="Volgende maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
-      <div class="mt"><select class="msel" id="msel" aria-label="Maand"></select><select class="msel" id="ysel" aria-label="Jaar"></select></div>
+      <div class="mt"><select class="msel" id="msel" aria-label="Maand"></select><select class="msel" id="ysel" aria-label="Jaar"></select><span class="mkm" id="mkm" aria-label="Kilometers in deze maand"></span></div>
       <button class="arr" id="molder" type="button" aria-label="Vorige maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
     </div>
     <div id="walklist"></div>
@@ -636,6 +637,9 @@
     });
     // walkData staat van recent naar oud. Altijd tonen van oud naar recent.
     list.reverse();
+    var monthKm = 0;
+    list.forEach(function (w) { monthKm += (Number(w.m) || 0) / 1000; });
+    $('mkm').textContent = fmtKm(monthKm);
     list.forEach(function (w) {
       var c = walkCard(w);
       if (c) { box.appendChild(c); shown++; }
