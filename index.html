@@ -231,7 +231,7 @@
     box-shadow: 0 7px 0 var(--ink);
   }
   .mnav .arr {
-    flex: 0 0 76px; min-height: 88px; display: grid; place-items: center; padding: 0;
+    flex: 0 0 64px; min-height: 88px; display: grid; place-items: center; padding: 0;
     background: none; border: 0; color: #fff; cursor: pointer;
   }
   .mnav .arr { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -244,13 +244,13 @@
     padding: 8px 4px; font-weight: 900; font-size: 2.1rem; text-transform: capitalize;
   }
   .mt { gap: 6px; }
-  .mkm { flex: none; color: #fff; font-weight: 900; font-size: 1.3rem; text-transform: none; white-space: nowrap; padding-left: 2px; }
+  .mkm { flex: none; color: #fff; font-weight: 900; font-size: 1.45rem; text-transform: none; white-space: nowrap; margin-left: 10px; }
   .msel {
     -webkit-appearance: none; appearance: none; color: #fff; border: 3px solid rgba(255,255,255,.35); border-radius: 12px;
     background-color: rgba(255,255,255,.14);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");
     background-repeat: no-repeat; background-position: right 8px center; background-size: 20px 20px;
-    font: inherit; font-weight: 900; font-size: 1.6rem; text-transform: capitalize; text-align: left;
+    font: inherit; font-weight: 900; font-size: 1.75rem; text-transform: capitalize; text-align: left;
     padding: 6px 28px 6px 10px; margin: 0; cursor: pointer; flex: none;
   }
   .msel option { color: #000; background: #fff; font-size: 1.2rem; text-transform: capitalize; }
@@ -319,7 +319,7 @@
   var key = '';
   var $ = function (id) { return document.getElementById(id); };
   var SHOE_MAX_KM = 1500; // balk is vol bij 1500 km
-  var SYNC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4.5h4.5M4 13a8 8 0 0 0 14.9 3M20 20v-4.5h-4.5"/></svg>';
+  var SYNC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path transform="matrix(-1 0 0 1 24 0)" d="M20 11a8 8 0 0 0-14.9-3M4 4v4.5h4.5M4 13a8 8 0 0 0 14.9 3M20 20v-4.5h-4.5"/></svg>';
   $('golbl').innerHTML = SYNC_ICON;
 
   function store(k, v) {
