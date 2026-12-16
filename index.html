@@ -169,14 +169,32 @@
   .status.err { background: var(--err-bg); color: var(--err); border-color: var(--err-line); }
   .status strong { display: block; margin-bottom: 4px; font-size: 1.45rem; font-weight: 900; }
 
-  .intro { font-weight: 800; font-size: 1.3rem; margin: 0 0 22px; }
-  .field {
-    display: block; width: 100%; border: 5px solid var(--ink); border-radius: 18px;
-    padding: 24px 22px; font: inherit; font-weight: 800; font-size: 1.4rem;
-    background: var(--paper); color: var(--ink); margin-bottom: 26px;
+  /* Loginscherm */
+  html.login, html.login body { background: #120d0b; }
+  html.login body { padding-bottom: 0; }
+  html.login .top { display: none; }
+  html.login main {
+    min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    padding: calc(32px + env(safe-area-inset-top, 0px)) 48px calc(32px + env(safe-area-inset-bottom, 0px));
   }
-  .field:focus { outline: 5px solid var(--orange); outline-offset: 4px; }
-  .go.static { position: static; }
+  #setup { width: 100%; max-width: 624px; background: #1f1714; border-radius: 48px; padding: 64px 48px 72px; text-align: center; }
+  #setup img { display: block; width: 144px; height: 144px; margin: 0 auto 28px; border-radius: 34px; }
+  #setup h1 { margin: 0 0 56px; color: #fbf3ef; font-size: 46px; line-height: 1.2; font-weight: 800; }
+  .field {
+    display: block; width: 100%; height: 100px; margin: 0 0 26px; padding: 0 30px;
+    background: #120d0b; color: #fbf3ef; border: 4px solid #3b2b24; border-radius: 30px;
+    font: inherit; font-weight: 600; font-size: 36px;
+  }
+  .field:focus { outline: none; border-color: #ff9a5c; }
+  .login-btn {
+    display: block; width: 100%; height: 96px; border: 0; border-radius: 30px; cursor: pointer;
+    background: linear-gradient(135deg, #fc4c02, #ff8a3d); color: #fff;
+    font: inherit; font-weight: 700; font-size: 34px;
+  }
+  .login-btn:active { filter: brightness(.9); }
+  .login-btn:focus-visible { outline: 4px solid #fbf3ef; outline-offset: 4px; }
+  .intro { margin: 24px 0 0; color: #ffb08a; font-weight: 700; font-size: 26px; }
+  .intro:empty { display: none; }
   .walk {
     background: var(--paper); border: 5px solid var(--ink); border-radius: 18px;
     padding: 18px 20px; margin-bottom: 16px;
@@ -272,9 +290,11 @@
 </header>
 <main>
   <div id="setup" hidden>
-    <p class="intro" id="setupMsg">Voer één keer je sleutel in.</p>
-    <input class="field" id="keyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Sleutel">
-    <button class="go static" id="saveKey">Opslaan</button>
+    <img src="icon-192.png?v=9" alt="">
+    <h1>W-Sync</h1>
+    <input class="field" id="keyInput" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="Paswoord" aria-label="Paswoord">
+    <button class="login-btn" id="saveKey" type="button">Inloggen</button>
+    <p class="intro" id="setupMsg" role="alert"></p>
   </div>
 
   <div id="appview">
@@ -348,9 +368,14 @@
   }
 
   // ---------- weergave ----------
+  function setLogin(on) {
+    document.documentElement.classList.toggle('login', on);
+    document.querySelector('meta[name="theme-color"]').content = on ? '#120d0b' : '#fc4c02';
+  }
+
   function showSetup(msg) {
-    $('lbl').textContent = 'Sleutel.';
-    $('setupMsg').textContent = msg || 'Voer één keer je sleutel in.';
+    setLogin(true);
+    $('setupMsg').textContent = msg || '';
     $('setup').hidden = false;
     $('appview').hidden = true;
     $('walkview').hidden = true;
@@ -391,6 +416,7 @@
 
 
   function showApp() {
+    setLogin(false);
     $('setup').hidden = true;
     setTab(tab);
   }
@@ -691,7 +717,7 @@
 
     api({ action: 'walks' }).then(function (res) {
       if (!res.success) {
-        if (res.code === 'BAD_KEY') { resetKey('Die sleutel klopt niet. Probeer opnieuw.'); return; }
+        if (res.code === 'BAD_KEY') { resetKey('Dat paswoord klopt niet. Probeer opnieuw.'); return; }
         throw new Error(res.error || 'Onbekende fout');
       }
       walkData = res.walks || [];
@@ -713,7 +739,7 @@
     try { setKmMap(JSON.parse(store('km') || '[]')); } catch (e) {}
     api({ action: 'totals' }).then(function (res) {
       if (!res.success) {
-        if (res.code === 'BAD_KEY') resetKey('Die sleutel klopt niet. Probeer opnieuw.');
+        if (res.code === 'BAD_KEY') resetKey('Dat paswoord klopt niet. Probeer opnieuw.');
         return;
       }
       store('km', JSON.stringify(res.shoes || []));
@@ -773,7 +799,7 @@
 
     api({ action: 'shoes' }).then(function (res) {
       if (!res.success) {
-        if (res.code === 'BAD_KEY') { resetKey('Die sleutel klopt niet. Probeer opnieuw.'); return; }
+        if (res.code === 'BAD_KEY') { resetKey('Dat paswoord klopt niet. Probeer opnieuw.'); return; }
         throw new Error(res.error || 'Onbekende fout');
       }
       var list = res.shoes && res.shoes.length ? res.shoes : FALLBACK_SHOES;
@@ -804,7 +830,7 @@
     st.className = 'status';
     Promise.all([api({ action: 'walks' }), api({ action: 'totals' })]).then(function (r) {
       var w = r[0], t = r[1];
-      if (w.code === 'BAD_KEY' || t.code === 'BAD_KEY') { resetKey('Die sleutel klopt niet. Probeer opnieuw.'); return; }
+      if (w.code === 'BAD_KEY' || t.code === 'BAD_KEY') { resetKey('Dat paswoord klopt niet. Probeer opnieuw.'); return; }
       if (!w.success) throw new Error(w.error || 'Onbekende fout');
       walkData = w.walks || [];
       store('walks', JSON.stringify(walkData));
@@ -839,7 +865,7 @@
     $('status').className = 'status';
     api({ action: 'sync', shoe: selected }).then(function (res) {
       if (!res.success) {
-        if (res.code === 'BAD_KEY') { resetKey('Die sleutel klopt niet. Probeer opnieuw.'); return; }
+        if (res.code === 'BAD_KEY') { resetKey('Dat paswoord klopt niet. Probeer opnieuw.'); return; }
         throw new Error(res.error || 'Onbekende fout');
       }
       show('ok', 'Synchronisatie gestart', 'Nieuwe wandelingen staan binnen enkele minuten in je sheet.');
@@ -890,12 +916,14 @@
 
   $('saveKey').onclick = function () {
     var v = $('keyInput').value.trim();
-    if (!v) { $('setupMsg').textContent = 'Vul je sleutel in.'; return; }
+    if (!v) { $('setupMsg').textContent = 'Vul je paswoord in.'; return; }
     key = v;
     store('key', v);
     showApp();
     loadShoes();
   };
+
+  $('keyInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('saveKey').click(); });
 
   // ---------- start ----------
   try { var w0 = store('w'); if (w0) document.documentElement.style.setProperty('--w', w0); } catch (e) {}
