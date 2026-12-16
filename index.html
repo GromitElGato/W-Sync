@@ -28,7 +28,7 @@
   body.kmv { padding-bottom: 240px; }
   .top {
     background: var(--orange); border-bottom: 8px solid var(--ink);
-    padding: calc(44px + env(safe-area-inset-top, 0px)) 24px 34px;
+    padding: calc(44px + env(safe-area-inset-top, 0px)) 16px 34px;
     position: relative; overflow: hidden;
   }
   .topfill {
@@ -41,7 +41,7 @@
   .top.holding #lbl { visibility: hidden; }
   .topwait {
     display: none; position: absolute; inset: 0; z-index: 2; pointer-events: none;
-    padding: calc(44px + env(safe-area-inset-top, 0px)) 24px 34px;
+    padding: calc(44px + env(safe-area-inset-top, 0px)) 16px 34px;
   }
   .top.holding .topwait { display: block; }
   .topwait.white h2 { color: #fff; }
@@ -57,13 +57,13 @@
   .top.holding .topwait.white { animation: wipe 2s linear forwards; }
   @keyframes wipe { to { clip-path: inset(0 0 0 0); } }
   .topin { position: relative; z-index: 1; }
-  .topin { min-height: 100px; max-width: 632px; margin: 0 auto; display: flex; align-items: center; justify-content: flex-start; gap: 24px; padding: 0 calc(632px - var(--w, 632px) + var(--inset)) 0 var(--inset); }
+  .topin { min-height: 100px; max-width: 688px; margin: 0 auto; display: flex; align-items: center; justify-content: flex-start; gap: 24px; padding: 0 0 0 var(--inset); }
   h2 {
     flex: none; margin: 0; white-space: nowrap;
     font-size: 3.3rem; line-height: 1.02; font-weight: 900;
     letter-spacing: -0.02em; color: var(--ink);
   }
-  main { max-width: 680px; margin: 0 auto; padding: 32px 24px 0; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 0; }
 
   .shoes { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
   /* Schuifbalk altijd aanwezig op desktop, zodat de onderbalk nooit een paar pixels opschuift */
@@ -79,7 +79,7 @@
     box-shadow: 0 7px 0 var(--ink);
     padding: 24px 22px; font: inherit; font-weight: 900; font-size: 1.5rem;
     line-height: 1.15; min-height: 104px; display: flex; align-items: center; gap: 22px;
-    width: var(--w, auto); max-width: 100%;
+    width: 100%;
     position: relative; overflow: hidden; isolation: isolate;
     transition: transform .04s, box-shadow .04s, width .08s ease-out, background .04s;
   }
@@ -106,10 +106,10 @@
   .bar {
     position: fixed; z-index: 10; left: 0; right: 0; bottom: -4px; background: var(--orange);
     border-top: 6px solid var(--ink);
-    padding: 22px 24px calc(26px + env(safe-area-inset-bottom, 0px));
+    padding: 22px 16px calc(26px + env(safe-area-inset-bottom, 0px));
   }
   .go {
-    display: block; width: 100%; max-width: 680px; margin: 0 auto;
+    display: block; width: 100%; max-width: 688px; margin: 0 auto;
     border: 5px solid var(--ink); border-radius: 18px; padding: 0 16px; height: 104px; min-height: 104px;
     position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;
     white-space: nowrap; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
@@ -119,7 +119,7 @@
     text-transform: uppercase; letter-spacing: .05em;
     transition: transform .08s, box-shadow .08s;
   }
-  .barin { display: flex; align-items: stretch; gap: 16px; max-width: 632px; margin: 0 auto; padding-right: calc(632px - var(--w, 632px)); }
+  .barin { display: flex; align-items: stretch; gap: 16px; max-width: 688px; margin: 0 auto; }
   .barin .go { flex: 1; width: auto; margin: 0; min-width: 0; }
   .sq {
     flex: 0 0 104px; width: 104px; min-height: 104px; padding: 0; cursor: pointer;
@@ -395,7 +395,6 @@
     $('go').hidden = false;
     $('go').setAttribute('aria-label', t === 'shoes' ? 'Synchroniseren (houd 2 seconden ingedrukt)' : 'Vernieuwen vanuit je sheet');
     goState();
-    if (t === 'shoes' && $('shoes').querySelector('.shoe')) measure();
     $('tabShoes').setAttribute('aria-selected', t === 'shoes');
     $('tabWalks').setAttribute('aria-selected', t === 'walks');
     $('tabStats').setAttribute('aria-selected', t === 'stats');
@@ -467,43 +466,7 @@
       box.appendChild(b);
     });
     goState();
-    measure();
   }
-
-  // Alle tegels even breed als de langste naam; de gekozen tegel rekt uit naar volle breedte.
-  function measure() {
-    var box = $('shoes'), root = document.documentElement;
-    var prevW = root.style.getPropertyValue('--w');
-    root.style.removeProperty('--w');
-    var max = 0;
-    Array.prototype.forEach.call(box.querySelectorAll('.shoe'), function (b) {
-      var prev = b.style.width;
-      b.style.transition = 'none';
-      b.style.width = 'auto';
-      max = Math.max(max, Math.ceil(b.getBoundingClientRect().width));
-      b.style.width = prev;
-      void b.offsetWidth;
-      b.style.transition = '';
-    });
-    if (max) {
-      // Breed genoeg voor de titel + sync-knop, zodat de knop precies tot het einde van de balken loopt
-      var probe = document.createElement('h2');
-      probe.textContent = 'Kies je schoenen.';
-      probe.style.cssText = 'position:absolute;visibility:hidden;left:0;top:0;flex:none';
-      document.querySelector('.topin').appendChild(probe);
-      var headMin = Math.ceil(probe.getBoundingClientRect().width) + 24 + 100 + 2 * 14;
-      probe.remove();
-      var wv = Math.min(632, Math.max(max, headMin)) + 'px';
-      root.style.setProperty('--w', wv);
-      store('w', wv);
-    } else if (prevW) {
-      // Tab Schoenen is verborgen (alles meet 0): oude waarde terugzetten, anders verspringt de onderbalk.
-      root.style.setProperty('--w', prevW);
-    }
-  }
-  window.addEventListener('resize', function () {
-    if ($('shoes').querySelector('.shoe')) measure();
-  });
 
   function show(type, title, msg) {
     var s = $('status');
@@ -535,7 +498,6 @@
     Array.prototype.forEach.call(document.querySelectorAll('.prog'), function (el) {
       el.style.width = pctFor(el.getAttribute('data-shoe')) + '%';
     });
-    measure();
   }
   function setKmMap(list) {
     kmMap = {};
@@ -926,7 +888,6 @@
   $('keyInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('saveKey').click(); });
 
   // ---------- start ----------
-  try { var w0 = store('w'); if (w0) document.documentElement.style.setProperty('--w', w0); } catch (e) {}
   // Sleutel uit de link halen (#k=...), onthouden en uit de adresbalk verwijderen
   try {
     var hm = /[#&]k=([^&]+)/.exec(location.hash);
