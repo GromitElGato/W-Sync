@@ -763,85 +763,105 @@
     el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   });
 
-  // Tabblad vasthouden en slepen om de volgorde te wijzigen
+  // Tabblad vasthouden en slepen om de volgorde te wijzigen.
+  // Tijdens het slepen verandert alleen de CSS-volgorde (order); de elementen blijven op hun plek in de pagina,
+  // zodat de aanraking niet verloren gaat. Pas bij het loslaten wordt de echte volgorde aangepast.
   (function () {
     var holdTimer = null, drag = null;
-    function lefts(list) { return list.map(function (e) { return e.getBoundingClientRect().left; }); }
-    Object.keys(TAB_IDS).forEach(function (k) {
-      var el = $(TAB_IDS[k]);
-      el.addEventListener('pointerdown', function (e) {
-        if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
-        var sx = e.clientX, sy = e.clientY, pid = e.pointerId;
-        clearTimeout(holdTimer);
-        holdTimer = setTimeout(function () {
-          holdTimer = null;
-          var r = el.getBoundingClientRect();
-          drag = { el: el, key: k, pid: pid, grab: sx - r.left, tx: 0 };
-          try { el.setPointerCapture(pid); } catch (err) {}
-          el.classList.add('drag');
-          el.style.transition = 'none';
-          if (navigator.vibrate) navigator.vibrate(15);
-          place(sx);
-        }, 350);
-        function cancelHold(ev) {
-          if (ev.type === 'pointermove' && Math.abs(ev.clientX - sx) < 10 && Math.abs(ev.clientY - sy) < 10) return;
-          if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
-          el.removeEventListener('pointermove', cancelHold);
-          el.removeEventListener('pointerup', cancelHold);
-          el.removeEventListener('pointercancel', cancelHold);
-        }
-        el.addEventListener('pointermove', cancelHold);
-        el.addEventListener('pointerup', cancelHold);
-        el.addEventListener('pointercancel', cancelHold);
+    var bar = document.querySelector('.barin');
+    function tabs() { return Array.prototype.slice.call(bar.querySelectorAll('.tab')); }
+    function keyOf(el) { return Object.keys(TAB_IDS).filter(function (k) { return TAB_IDS[k] === el.id; })[0]; }
+    function cleanup() {
+      clearTimeout(holdTimer); holdTimer = null;
+      tabs().forEach(function (b) {
+        b.classList.remove('drag'); b.style.transform = ''; b.style.transition = ''; b.style.order = '';
       });
-      el.addEventListener('pointermove', function (e) { if (drag && drag.el === el && e.pointerId === drag.pid) place(e.clientX); });
-      function finish(e) {
-        if (!drag || drag.el !== el || e.pointerId !== drag.pid) return;
-        el.classList.remove('drag');
-        el.style.transform = ''; el.style.transition = '';
-        try { el.releasePointerCapture(drag.pid); } catch (err) {}
-        drag = null; dragEnd = Date.now();
-        var next = Array.prototype.map.call(document.querySelectorAll('.barin .tab'), function (b) {
-          return Object.keys(TAB_IDS).filter(function (key) { return TAB_IDS[key] === b.id; })[0];
-        });
-        if (next.join() !== order.join()) {
-          order = next;
-          store('order', JSON.stringify(order));
-          syncHistory();
-        }
-      }
-      el.addEventListener('pointerup', finish);
-      el.addEventListener('pointercancel', finish);
-    });
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+      drag = null;
+    }
     function place(x) {
-      var el = drag.el, bar = el.parentNode;
+      var el = drag.el;
       var nat = el.getBoundingClientRect().left - drag.tx;
       drag.tx = x - drag.grab - nat;
       el.style.transform = 'translateX(' + drag.tx + 'px) translateY(-8px)';
       var r = el.getBoundingClientRect(), c = r.left + r.width / 2;
-      var sibs = Array.prototype.filter.call(bar.children, function (b) { return b !== el; });
-      for (var i = 0; i < sibs.length; i++) {
-        var sr = sibs[i].getBoundingClientRect(), sc = sr.left + sr.width / 2;
-        var after = el.compareDocumentPosition(sibs[i]) & Node.DOCUMENT_POSITION_FOLLOWING;
-        if ((after && c > sc) || (!after && c < sc)) {
-          var before = lefts(sibs);
-          if (after) bar.insertBefore(el, sibs[i].nextSibling); else bar.insertBefore(el, sibs[i]);
+      var cur = drag.cur, me = cur.indexOf(el);
+      for (var i = 0; i < cur.length; i++) {
+        if (i === me) continue;
+        var sr = cur[i].getBoundingClientRect(), sc = sr.left + sr.width / 2;
+        if ((i > me && c > sc) || (i < me && c < sc)) {
+          var others = cur.filter(function (b) { return b !== el; });
+          var before = others.map(function (b) { return b.getBoundingClientRect().left; });
+          cur.splice(me, 1); cur.splice(i, 0, el);
+          cur.forEach(function (b, j) { b.style.order = j; });
           var natAfter = el.getBoundingClientRect().left - drag.tx;
           drag.tx = x - drag.grab - natAfter;
           el.style.transform = 'translateX(' + drag.tx + 'px) translateY(-8px)';
-          sibs.forEach(function (b, j) {
+          others.forEach(function (b, j) {
             var d = before[j] - b.getBoundingClientRect().left;
             if (!d) return;
             b.style.transition = 'none'; b.style.transform = 'translateX(' + d + 'px)';
             b.offsetWidth;
             b.style.transition = 'transform .15s'; b.style.transform = '';
-            setTimeout(function () { b.style.transition = ''; }, 180);
           });
           break;
         }
       }
     }
+    function onMove(e) {
+      if (!drag || e.pointerId !== drag.pid) return;
+      e.preventDefault();
+      place(e.clientX);
+    }
+    function onEnd(e) {
+      if (!drag || e.pointerId !== drag.pid) return;
+      var next = drag.cur.map(keyOf);
+      cleanup();
+      dragEnd = Date.now();
+      if (next.join() !== order.join()) {
+        order = next;
+        store('order', JSON.stringify(order));
+        applyOrder();
+        syncHistory();
+      }
+    }
+    tabs().forEach(function (el) {
+      el.addEventListener('pointerdown', function (e) {
+        if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        var sx = e.clientX, sy = e.clientY, pid = e.pointerId;
+        clearTimeout(holdTimer);
+        function cancelHold(ev) {
+          if (ev.type === 'pointermove' && Math.abs(ev.clientX - sx) < 10 && Math.abs(ev.clientY - sy) < 10) return;
+          clearTimeout(holdTimer); holdTimer = null;
+          window.removeEventListener('pointermove', cancelHold);
+          window.removeEventListener('pointerup', cancelHold);
+          window.removeEventListener('pointercancel', cancelHold);
+        }
+        window.addEventListener('pointermove', cancelHold);
+        window.addEventListener('pointerup', cancelHold);
+        window.addEventListener('pointercancel', cancelHold);
+        holdTimer = setTimeout(function () {
+          holdTimer = null;
+          cancelHold({ type: 'x' });
+          var r = el.getBoundingClientRect();
+          drag = { el: el, pid: pid, grab: sx - r.left, tx: 0, cur: tabs() };
+          drag.cur.forEach(function (b, j) { b.style.order = j; });
+          el.classList.add('drag');
+          el.style.transition = 'none';
+          window.addEventListener('pointermove', onMove, { passive: false });
+          window.addEventListener('pointerup', onEnd);
+          window.addEventListener('pointercancel', onEnd);
+          if (navigator.vibrate) navigator.vibrate(15);
+          place(sx);
+        }, 350);
+      });
+    });
+    // Vangnet: als de pagina verborgen wordt of de focus verliest tijdens het slepen, alles netjes terugzetten.
+    document.addEventListener('visibilitychange', function () { if (drag) cleanup(); });
   })();
+
   // Rechts = een maand terug, links = een maand vooruit
   // Kort tikken = één maand; lang indrukken = helemaal naar het einde (renderWalks klemt de waarde vast).
   function arrow(id, step, farIdx) {
