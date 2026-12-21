@@ -1,3 +1,5 @@
+const GITHUB_REPO_ = 'GromitElGato/garmin-sync-prive';
+
 function onOpen() {
   const ui = SpreadsheetApp.getUi();
   ui.createMenu('Acties')
@@ -261,7 +263,74 @@ function getLastWalkDate() {
 
 
 /*
- * Alle wandelingen uit de jaartabbladen (2026, 2027, ...), nieuwste eerst.
+ * Leest een datumcel. Oudere jaartabbladen (2020-2025) hebben soms datums als tekst
+ * ("14/03/2022", "14-03-2022 18:30", "2022-03-14") of als serienummer in plaats van
+ * een echte datum. Geeft een Date terug, of null als het niet te lezen is.
+ */
+function parseDateCell_(v) {
+  if (v instanceof Date) return isNaN(v.getTime()) ? null : v;
+
+  if (typeof v === 'number') {
+    if (v < 20000 || v > 80000) return null;
+    const d = new Date(Math.round((v - 25569) * 86400) * 1000);
+    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes());
+  }
+
+  const s = String(v || '').trim();
+  if (!s) return null;
+
+  // "January 13, 2024 at 03:29PM" (Engels) of "Januari 1, 2020 at 03:17PM" (Nederlands)
+  let m = s.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})(?:\s+(?:at|om)\s+(\d{1,2}):(\d{2})\s*([AaPp][Mm])?)?/);
+  if (m) {
+    const months = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, mei: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, okt: 9, nov: 10, dec: 11 };
+    const mon = months[m[1].substring(0, 3).toLowerCase()];
+    if (mon !== undefined) {
+      let h = Number(m[4]) || 0;
+      const ap = (m[6] || '').toLowerCase();
+      if (ap === 'pm' && h < 12) h += 12;
+      if (ap === 'am' && h === 12) h = 0;
+      return new Date(Number(m[3]), mon, Number(m[2]), h, Number(m[5]) || 0);
+    }
+  }
+
+  m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})(?:[ T,]+(\d{1,2})[:.](\d{2}))?/);
+  if (m) {
+    const y = Number(m[3]) < 100 ? 2000 + Number(m[3]) : Number(m[3]);
+    return new Date(y, Number(m[2]) - 1, Number(m[1]), Number(m[4]) || 0, Number(m[5]) || 0);
+  }
+
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T]+(\d{1,2}):(\d{2}))?/);
+  if (m) {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]) || 0, Number(m[5]) || 0);
+  }
+
+  return null;
+}
+
+
+/*
+ * Leest een afstandscel en geeft meters terug. In 2026 staat de afstand in meter.
+ * In oudere tabbladen kan het in kilometer staan (bijv. 5,2 of "5,2 km"): een
+ * waarde onder de 100 wordt daar als kilometer gelezen.
+ */
+function parseDistanceCell_(v, year) {
+  let n;
+
+  if (typeof v === 'number') {
+    n = v;
+  } else {
+    const t = String(v || '').replace(/[^0-9,.\-]/g, '').replace(',', '.');
+    n = parseFloat(t);
+  }
+
+  if (!isFinite(n) || n <= 0) return 0;
+  if (year < 2026 && n < 100) return Math.round(n * 1000);
+  return Math.round(n);
+}
+
+
+/*
+ * Alle wandelingen uit de jaartabbladen (2020, ..., 2026, 2027, ...), nieuwste eerst.
  * A = datum + tijd, B = activiteitsnaam, C = afstand in meter, F = link (Garmin of Strava).
  */
 function getWalks() {
@@ -270,25 +339,29 @@ function getWalks() {
   const out = [];
 
   ss.getSheets().forEach(function(sh) {
-    if (!/^\d{4}$/.test(sh.getName())) return;
+    const tabName = sh.getName().trim();
+    if (!/^\d{4}$/.test(tabName)) return;
+    const year = Number(tabName);
 
     const lastRow = sh.getLastRow();
     if (lastRow < 2) return;
 
     const n = lastRow - 1;
     const vals = sh.getRange(2, 1, n, 3).getValues();
-    const rich = sh.getRange(2, 6, n, 1).getRichTextValues();
+    const lastCol = sh.getLastColumn();
+    const rich = lastCol >= 4 ? sh.getRange(2, 4, n, lastCol - 3).getRichTextValues() : null;
+    const forms = lastCol >= 4 ? sh.getRange(2, 4, n, lastCol - 3).getFormulas() : null;
 
     for (let i = 0; i < n; i++) {
-      const date = vals[i][0];
-      if (!(date instanceof Date) || isNaN(date.getTime())) continue;
+      const date = parseDateCell_(vals[i][0]);
+      if (!date) continue;
 
       out.push({
         t: date.getTime(),
         d: Utilities.formatDate(date, tz, "yyyy-MM-dd'T'HH:mm"),
-        m: Math.round(Number(vals[i][2]) || 0),
+        m: parseDistanceCell_(vals[i][2], year),
         n: String(vals[i][1] || '').trim(),
-        u: linkFromRichText_(rich[i][0])
+        u: rich ? linkFromRow_(rich[i], forms[i]) : ''
       });
     }
   });
@@ -296,6 +369,103 @@ function getWalks() {
   out.sort(function(a, b) { return b.t - a.t; });
 
   return out.map(function(w) { return { d: w.d, m: w.m, n: w.n, u: w.u }; });
+}
+
+
+/*
+ * Diagnose: toont per tabblad hoeveel rijen er zijn en hoeveel daarvan als wandeling
+ * worden herkend. Voor rijen die wegvallen worden voorbeelden getoond.
+ * Uitvoeren in Apps Script en het Uitvoeringslogboek bekijken.
+ */
+function diagnoseWalks() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  ss.getSheets().forEach(function(sh) {
+    const name = sh.getName();
+    const looksLikeYear = /\d{4}/.test(name);
+    const isYearTab = /^\d{4}$/.test(name.trim());
+    const lastRow = sh.getLastRow();
+
+    if (!looksLikeYear) return;
+
+    if (!isYearTab) {
+      Logger.log('Tabblad "' + name + '" wordt GENEGEERD (naam is niet exact een jaartal).');
+      return;
+    }
+
+    if (lastRow < 2) {
+      Logger.log('Tabblad ' + name + ': leeg.');
+      return;
+    }
+
+    const vals = sh.getRange(2, 1, lastRow - 1, 3).getValues();
+    let ok = 0;
+    const bad = [];
+
+    vals.forEach(function(r, i) {
+      if (parseDateCell_(r[0])) ok++;
+      else if (r[0] !== '' && bad.length < 3) bad.push('rij ' + (i + 2) + ': ' + JSON.stringify(r[0]));
+    });
+
+    Logger.log('Tabblad ' + name + ': ' + vals.length + ' rijen, ' + ok + ' herkend.' +
+      (bad.length ? ' Niet-herkende datums: ' + bad.join(' | ') : ''));
+    Logger.log('  Voorbeeld rij 2: ' + JSON.stringify(vals[0]));
+  });
+}
+
+
+/*
+ * Zoekt de activiteitslink in een rij (kolom D en verder). Kolom F heeft voorrang.
+ * Herkent een link op de cel, een =HYPERLINK("url";"tekst")-formule en een URL als gewone tekst.
+ */
+function linkFromRow_(richCells, formulaCells) {
+  // Volgorde: F (index 2 vanaf kolom D), daarna de rest.
+  const order = [2];
+  for (let c = 0; c < richCells.length; c++) if (c !== 2) order.push(c);
+
+  for (let k = 0; k < order.length; k++) {
+    const c = order[k];
+    if (c >= richCells.length) continue;
+
+    const f = String(formulaCells[c] || '');
+    const fm = f.match(/HYPERLINK\(\s*"([^"]+)"/i);
+    if (fm) return fm[1];
+
+    const url = linkFromRichText_(richCells[c]);
+    if (url) return url;
+  }
+
+  return '';
+}
+
+
+/*
+ * Diagnose voor ontbrekende links: toont per jaartabblad de eerste rijen, kolom D t/m H,
+ * met waarde, formule en eventuele link.
+ */
+function diagnoseLinks() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  yearSheets_(ss).forEach(function(sh) {
+    const lastRow = sh.getLastRow();
+    const lastCol = Math.min(sh.getLastColumn(), 10);
+    if (lastRow < 2 || lastCol < 1) return;
+
+    const rows = Math.min(2, lastRow - 1);
+    const vals = sh.getRange(2, 1, rows, lastCol).getValues();
+    const forms = sh.getRange(2, 1, rows, lastCol).getFormulas();
+    const rich = sh.getRange(2, 1, rows, lastCol).getRichTextValues();
+
+    Logger.log('Tabblad ' + sh.getName() + ' (kolommen: ' + sh.getLastColumn() + ')');
+    for (let r = 0; r < rows; r++) {
+      for (let c = 3; c < lastCol; c++) {
+        Logger.log('  rij ' + (r + 2) + ' kol ' + String.fromCharCode(65 + c) +
+          ': waarde=' + JSON.stringify(vals[r][c]) +
+          ' formule=' + JSON.stringify(forms[r][c]) +
+          ' link=' + JSON.stringify(linkFromRichText_(rich[r][c])));
+      }
+    }
+  });
 }
 
 
@@ -335,18 +505,40 @@ function startGarminSync(selectedShoe) {
   }
 
   const token = properties.getProperty('GITHUB_TOKEN');
+  const repoUrl = 'https://api.github.com/repos/' + GITHUB_REPO_;
+  const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
 
-  const url =
-    'https://api.github.com/repos/' +
-    'GromitElGato/garmin-walk-gsheets-sync/' +
-    'actions/workflows/test-garmin.yml/dispatches';
+  // Standaard bestandsnaam van de workflow. Bestaat die niet, dan wordt de enige
+  // workflow van de repo gebruikt (of een fout met de gevonden namen).
+  let workflow = 'test-garmin.yml';
 
-  const response = UrlFetchApp.fetch(url, {
+  const check = UrlFetchApp.fetch(repoUrl + '/actions/workflows/' + workflow, {
+    headers: headers, muteHttpExceptions: true
+  });
+
+  if (check.getResponseCode() === 404) {
+    const list = UrlFetchApp.fetch(repoUrl + '/actions/workflows', {
+      headers: headers, muteHttpExceptions: true
+    });
+
+    if (list.getResponseCode() !== 200) {
+      throw new Error('GitHub fout: ' + list.getResponseCode() + ' - ' + list.getContentText());
+    }
+
+    const flows = (JSON.parse(list.getContentText()).workflows || [])
+      .filter(function(w) { return w.state === 'active'; });
+
+    if (flows.length === 1) {
+      workflow = String(flows[0].id);
+    } else {
+      throw new Error('Workflow test-garmin.yml niet gevonden. Beschikbaar: ' +
+        flows.map(function(w) { return w.path; }).join(', '));
+    }
+  }
+
+  const response = UrlFetchApp.fetch(repoUrl + '/actions/workflows/' + workflow + '/dispatches', {
     method: 'post',
-    headers: {
-      Authorization: 'Bearer ' + token,
-      Accept: 'application/vnd.github+json'
-    },
+    headers: headers,
     contentType: 'application/json',
     payload: JSON.stringify({ ref: 'main' }),
     muteHttpExceptions: true
@@ -363,6 +555,31 @@ function startGarminSync(selectedShoe) {
 
 
 /*
+ * Diagnose voor "GitHub fout: 404". Uitvoeren in Apps Script en het Uitvoeringslogboek bekijken.
+ * Controleert of het token de repo en de workflow kan zien.
+ */
+function diagnoseGitHub() {
+  const token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
+  const repo = GITHUB_REPO_;
+
+  Logger.log('Token aanwezig: ' + (token ? 'ja (begint met ' + token.substring(0, 11) + '...)' : 'NEE'));
+
+  [
+    ['https://api.github.com/user', 'Token geldig?'],
+    ['https://api.github.com/repos/' + repo, 'Repo zichtbaar?'],
+    ['https://api.github.com/repos/' + repo + '/actions/workflows', 'Workflows in de repo']
+  ].forEach(function(item) {
+    const r = UrlFetchApp.fetch(item[0], {
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' },
+      muteHttpExceptions: true
+    });
+    Logger.log(item[1] + ' -> HTTP ' + r.getResponseCode());
+    Logger.log(r.getContentText().substring(0, 600));
+  });
+}
+
+
+/*
  * API voor de app (GitHub Pages).
  *
  * Elke aanvraag moet de juiste app-sleutel meesturen.
@@ -375,6 +592,14 @@ function doGet(e) {
     return ContentService.createTextOutput('Garmin Sync API');
   }
 
+  return handleApi_(p);
+}
+
+
+/*
+ * Verwerkt een aanvraag van de app (action + key), via GET of POST.
+ */
+function handleApi_(p) {
   try {
     const expected = PropertiesService.getScriptProperties().getProperty('APP_SLEUTEL');
 
@@ -436,6 +661,13 @@ function doPost(e) {
 
   try {
     const data = JSON.parse(e.postData.contents);
+
+    // Aanvragen van de app (action + key) gaan naar de app-API.
+    // Aanvragen van de Garmin-workflow (token + activiteit) volgen hieronder.
+    if (data && data.action) {
+      return handleApi_(data);
+    }
+
     const properties = PropertiesService.getScriptProperties();
     const expectedToken = properties.getProperty('GARMIN_SYNC_TOKEN');
 

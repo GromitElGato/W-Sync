@@ -1,8 +1,8 @@
 // Garmin Sync - service worker
 // Zorgt dat de app als echte app opent. Nieuwe versies worden automatisch opgehaald
 // zodra er internet is; zonder internet wordt de laatst opgeslagen versie getoond.
-var CACHE = 'garmin-sync-v82';
-var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+var CACHE = 'garmin-sync-v84';
+var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'fonts/figtree-latin-wght-normal.woff2'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }));
