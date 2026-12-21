@@ -187,6 +187,15 @@
     font: inherit; font-weight: 600; font-size: 36px;
   }
   .field:focus { outline: none; border-color: #ff9a5c; }
+  .pw { position: relative; margin: 0 0 26px; }
+  .pw .field { margin: 0; padding-right: 110px; }
+  .eye {
+    position: absolute; top: 0; right: 0; width: 100px; height: 100px; display: grid; place-items: center;
+    background: none; border: 0; color: #ffb08a; cursor: pointer; border-radius: 30px;
+  }
+  .eye svg { width: 44px; height: 44px; display: block; }
+  .eye[aria-pressed="true"] { color: #fff; }
+  .eye:focus-visible { outline: 4px solid #ff9a5c; outline-offset: -8px; }
   .login-btn {
     display: block; width: 100%; height: 96px; border: 0; border-radius: 30px; cursor: pointer;
     background: linear-gradient(135deg, #fc4c02, #ff8a3d); color: #fff;
@@ -295,7 +304,12 @@
   <div id="setup" hidden>
     <img src="icon-192.png?v=9" alt="">
     <h1>W-Sync</h1>
-    <input class="field" id="keyInput" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="Paswoord" aria-label="Paswoord">
+    <div class="pw">
+      <input class="field" id="keyInput" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="Paswoord" aria-label="Paswoord">
+      <button class="eye" id="eye" type="button" aria-label="Toon paswoord" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.2"/><line id="eyeSlash" x1="3" y1="3" x2="21" y2="21" style="display:none"/></svg>
+      </button>
+    </div>
     <button class="login-btn" id="saveKey" type="button">Inloggen</button>
     <p class="intro" id="setupMsg" role="alert"></p>
   </div>
@@ -355,12 +369,14 @@
 
   function api(params) {
     params.key = key;
-    var q = Object.keys(params).map(function (k) {
-      return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
-    }).join('&');
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, 45000);
-    return fetch(API_URL + '?' + q, { redirect: 'follow', signal: ctrl.signal })
+    // POST met text/plain: geen preflight nodig, en het paswoord komt niet in de URL terecht.
+    return fetch(API_URL, {
+      method: 'POST', redirect: 'follow', signal: ctrl.signal,
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(params)
+    })
       .then(function (r) { return r.json(); })
       .then(function (res) { clearTimeout(timer); return res; })
       .catch(function (e) {
@@ -440,6 +456,10 @@
     store('key', null);
     key = '';
     $('keyInput').value = '';
+    $('keyInput').type = 'password';
+    $('eye').setAttribute('aria-pressed', 'false');
+    $('eye').setAttribute('aria-label', 'Toon paswoord');
+    $('eyeSlash').style.display = 'none';
     showSetup(msg);
   }
 
@@ -961,10 +981,12 @@
         if (res.code === 'BAD_KEY') { resetKey('Dat paswoord klopt niet. Probeer opnieuw.'); return; }
         throw new Error(res.error || 'Onbekende fout');
       }
+      if (navigator.vibrate) navigator.vibrate(60);
       show('ok', 'Synchronisatie gestart', 'Nieuwe wandelingen staan binnen enkele minuten in je sheet.');
       cooldown = true;
       setTimeout(function () { cooldown = false; goState(); }, 8000);
     }).catch(function (e) {
+      if (navigator.vibrate) navigator.vibrate([90, 70, 90]);
       show('err', 'Synchronisatie mislukt', e.message || 'Probeer het opnieuw.');
     }).then(function () {
       busy = false;
@@ -1016,6 +1038,15 @@
     loadShoes();
   };
 
+  $('eye').addEventListener('pointerdown', function (e) { e.preventDefault(); });   // veld houdt de focus
+  $('eye').onclick = function () {
+    var inp = $('keyInput'), show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    this.setAttribute('aria-pressed', show);
+    this.setAttribute('aria-label', show ? 'Verberg paswoord' : 'Toon paswoord');
+    $('eyeSlash').style.display = show ? '' : 'none';
+    inp.focus();
+  };
   $('keyInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('saveKey').click(); });
 
   // ---------- start ----------
