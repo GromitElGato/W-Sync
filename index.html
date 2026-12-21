@@ -243,6 +243,8 @@
   .ystat .n { position: relative; font-weight: 700; font-size: 1.05rem; margin-top: 4px; }
   .tab[aria-selected="true"] { background: var(--fill); }
   .tab:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--ink); }
+  .tab { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  .tab.drag { position: relative; z-index: 5; transition: box-shadow .1s; box-shadow: 0 16px 0 rgba(0,0,0,.28), 0 7px 0 var(--ink); }
   .tab:focus-visible { outline: 5px solid var(--orange); outline-offset: 4px; }
   .mnav {
     display: flex; align-items: stretch; margin-bottom: 26px; overflow: hidden;
@@ -385,7 +387,20 @@
     $('go').hidden = true;
   }
 
-  var tab = 'shoes';
+  // Volgorde van de tabbladen (te verslepen). Het eerste tabblad is het startscherm.
+  var TAB_IDS = { shoes: 'tabShoes', walks: 'tabWalks', stats: 'tabStats' };
+  var order = ['shoes', 'walks', 'stats'];
+  try {
+    var savedOrder = JSON.parse(store('order') || 'null');
+    if (savedOrder && savedOrder.length === 3 && order.every(function (k) { return savedOrder.indexOf(k) > -1; })) order = savedOrder;
+  } catch (e) {}
+  function applyOrder() {
+    var bar = document.querySelector('.barin');
+    order.forEach(function (k) { bar.appendChild($(TAB_IDS[k])); });
+  }
+  applyOrder();
+
+  var tab = order[0];
   function setTab(t) {
     tab = t;
     $('lbl').textContent = t === 'shoes' ? 'Kies je schoenen.' : t === 'walks' ? 'Wandelingen.' : 'Jaartotalen.';
@@ -711,27 +726,122 @@
     }).catch(function () {});
   }
 
-  // Elk scherm krijgt een eigen geschiedenisstap, zodat de terugknop van de telefoon (of veeggebaar) werkt.
+  // Het eerste tabblad is "thuis". Elk ander scherm krijgt één geschiedenisstap bovenop thuis,
+  // zodat de terugknop van de telefoon altijd naar het eerste tabblad gaat (en daarna de app verlaat).
+  function hasStep() { return !!(history.state && history.state.t); }
   function openTab(t) {
-    // Wisselen tussen wandelingen en statistieken vervangt de stap, zodat terug altijd naar schoenen gaat.
-    if (tab === 'shoes') history.pushState({ t: t }, ''); else history.replaceState({ t: t }, '');
+    if (tab === order[0]) history.pushState({ t: t }, ''); else history.replaceState({ t: t }, '');
     setTab(t);
     window.scrollTo(0, 0);
   }
-  if (history.state && history.state.t) history.replaceState(null, '');
+  // Na het verslepen: houd de geschiedenis in lijn met het nieuwe eerste tabblad.
+  function syncHistory() {
+    if (tab === order[0]) { if (hasStep()) history.back(); }
+    else if (hasStep()) history.replaceState({ t: tab }, '');
+    else history.pushState({ t: tab }, '');
+  }
+  if (hasStep()) history.replaceState(null, '');
   window.addEventListener('popstate', function (e) {
     if (!$('setup').hidden) return;
     var t = e.state && e.state.t;
-    setTab(t === 'walks' || t === 'stats' ? t : 'shoes');
+    setTab(t && order.indexOf(t) > -1 && t !== order[0] ? t : order[0]);
     window.scrollTo(0, 0);
   });
-  $('tabShoes').onclick = function () {
-    if (tab === 'shoes') return;
-    if (history.state && history.state.t) history.back();
-    else { setTab('shoes'); window.scrollTo(0, 0); }
-  };
-  $('tabWalks').onclick = function () { if (tab !== 'walks') openTab('walks'); };
-  $('tabStats').onclick = function () { if (tab !== 'stats') openTab('stats'); };
+
+  var dragEnd = 0;
+  function tabClick(t) {
+    if (Date.now() - dragEnd < 400) return;
+    if (t === tab) return;
+    if (t === order[0]) {
+      if (hasStep()) history.back();
+      else { setTab(t); window.scrollTo(0, 0); }
+    } else openTab(t);
+  }
+  Object.keys(TAB_IDS).forEach(function (k) {
+    var el = $(TAB_IDS[k]);
+    el.onclick = function () { tabClick(k); };
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  });
+
+  // Tabblad vasthouden en slepen om de volgorde te wijzigen
+  (function () {
+    var holdTimer = null, drag = null;
+    function lefts(list) { return list.map(function (e) { return e.getBoundingClientRect().left; }); }
+    Object.keys(TAB_IDS).forEach(function (k) {
+      var el = $(TAB_IDS[k]);
+      el.addEventListener('pointerdown', function (e) {
+        if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        var sx = e.clientX, sy = e.clientY, pid = e.pointerId;
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(function () {
+          holdTimer = null;
+          var r = el.getBoundingClientRect();
+          drag = { el: el, key: k, pid: pid, grab: sx - r.left, tx: 0 };
+          try { el.setPointerCapture(pid); } catch (err) {}
+          el.classList.add('drag');
+          el.style.transition = 'none';
+          if (navigator.vibrate) navigator.vibrate(15);
+          place(sx);
+        }, 350);
+        function cancelHold(ev) {
+          if (ev.type === 'pointermove' && Math.abs(ev.clientX - sx) < 10 && Math.abs(ev.clientY - sy) < 10) return;
+          if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+          el.removeEventListener('pointermove', cancelHold);
+          el.removeEventListener('pointerup', cancelHold);
+          el.removeEventListener('pointercancel', cancelHold);
+        }
+        el.addEventListener('pointermove', cancelHold);
+        el.addEventListener('pointerup', cancelHold);
+        el.addEventListener('pointercancel', cancelHold);
+      });
+      el.addEventListener('pointermove', function (e) { if (drag && drag.el === el && e.pointerId === drag.pid) place(e.clientX); });
+      function finish(e) {
+        if (!drag || drag.el !== el || e.pointerId !== drag.pid) return;
+        el.classList.remove('drag');
+        el.style.transform = ''; el.style.transition = '';
+        try { el.releasePointerCapture(drag.pid); } catch (err) {}
+        drag = null; dragEnd = Date.now();
+        var next = Array.prototype.map.call(document.querySelectorAll('.barin .tab'), function (b) {
+          return Object.keys(TAB_IDS).filter(function (key) { return TAB_IDS[key] === b.id; })[0];
+        });
+        if (next.join() !== order.join()) {
+          order = next;
+          store('order', JSON.stringify(order));
+          syncHistory();
+        }
+      }
+      el.addEventListener('pointerup', finish);
+      el.addEventListener('pointercancel', finish);
+    });
+    function place(x) {
+      var el = drag.el, bar = el.parentNode;
+      var nat = el.getBoundingClientRect().left - drag.tx;
+      drag.tx = x - drag.grab - nat;
+      el.style.transform = 'translateX(' + drag.tx + 'px) translateY(-8px)';
+      var r = el.getBoundingClientRect(), c = r.left + r.width / 2;
+      var sibs = Array.prototype.filter.call(bar.children, function (b) { return b !== el; });
+      for (var i = 0; i < sibs.length; i++) {
+        var sr = sibs[i].getBoundingClientRect(), sc = sr.left + sr.width / 2;
+        var after = el.compareDocumentPosition(sibs[i]) & Node.DOCUMENT_POSITION_FOLLOWING;
+        if ((after && c > sc) || (!after && c < sc)) {
+          var before = lefts(sibs);
+          if (after) bar.insertBefore(el, sibs[i].nextSibling); else bar.insertBefore(el, sibs[i]);
+          var natAfter = el.getBoundingClientRect().left - drag.tx;
+          drag.tx = x - drag.grab - natAfter;
+          el.style.transform = 'translateX(' + drag.tx + 'px) translateY(-8px)';
+          sibs.forEach(function (b, j) {
+            var d = before[j] - b.getBoundingClientRect().left;
+            if (!d) return;
+            b.style.transition = 'none'; b.style.transform = 'translateX(' + d + 'px)';
+            b.offsetWidth;
+            b.style.transition = 'transform .15s'; b.style.transform = '';
+            setTimeout(function () { b.style.transition = ''; }, 180);
+          });
+          break;
+        }
+      }
+    }
+  })();
   // Rechts = een maand terug, links = een maand vooruit
   // Kort tikken = één maand; lang indrukken = helemaal naar het einde (renderWalks klemt de waarde vast).
   function arrow(id, step, farIdx) {
