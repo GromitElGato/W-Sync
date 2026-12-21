@@ -453,6 +453,7 @@
   }
 
   function resetKey(msg) {
+    stopWatch();
     store('key', null);
     key = '';
     $('keyInput').value = '';
@@ -968,6 +969,45 @@
     });
   }
 
+  // Na een gestarte sync: de sheet af en toe stilletjes controleren en melden zodra er een nieuwe wandeling staat.
+  var watchT = null, watchGen = 0;
+  function stopWatch() { clearTimeout(watchT); watchT = null; watchGen++; }
+  function watchWalks(basePromise) {
+    stopWatch();
+    var gen = watchGen, tries = 0, MAX = 9;   // eerste controle na 60 s, daarna elke 40 s (ruim 6 minuten)
+    basePromise.then(function (base) {
+      if (!base || gen !== watchGen) return;
+      var seen = {};
+      base.forEach(function (w) { seen[w.d + '|' + w.m] = 1; });
+      function next() {
+        if (gen !== watchGen) return;
+        if (++tries >= MAX) {
+          show('ok', 'Nog geen nieuwe wandeling gezien', 'Misschien was er niets nieuws, of het duurt langer. Bekijk later het tabblad Wandelingen.');
+          return;
+        }
+        poll();
+      }
+      function poll() {
+        watchT = setTimeout(function () {
+          api({ action: 'walks' }).then(function (res) {
+            if (gen !== watchGen) return;
+            if (res.code === 'BAD_KEY') { resetKey('Dat paswoord klopt niet. Probeer opnieuw.'); return; }
+            var fresh = res.success ? (res.walks || []).filter(function (w) { return !seen[w.d + '|' + w.m]; }) : [];
+            if (!fresh.length) { next(); return; }
+            walkData = res.walks;
+            store('walks', JSON.stringify(walkData));
+            renderWalks(); renderStats(); loadTotals();
+            if (navigator.vibrate) navigator.vibrate(60);
+            show('ok', fresh.length === 1 ? 'Nieuwe wandeling toegevoegd' : fresh.length + ' nieuwe wandelingen toegevoegd',
+              fresh.map(function (w) { return fmtKm(w.m / 1000); }).join(' · '));
+            watchT = null;
+          }).catch(function () { next(); });
+        }, tries === 0 ? 60000 : 40000);
+      }
+      poll();
+    });
+  }
+
   function runSync() {
     if (busy || !selected) return;
     busy = true;
@@ -976,13 +1016,17 @@
     btn.classList.add('busy');
     btn.setAttribute('aria-label', 'Bezig met synchroniseren');
     $('status').className = 'status';
+    stopWatch();
+    // Toestand van de sheet vlak vóór de sync, om nieuwe wandelingen later te herkennen
+    var basePromise = api({ action: 'walks' }).then(function (r) { return r.success ? (r.walks || []) : null; }).catch(function () { return null; });
     api({ action: 'sync', shoe: selected }).then(function (res) {
       if (!res.success) {
         if (res.code === 'BAD_KEY') { resetKey('Dat paswoord klopt niet. Probeer opnieuw.'); return; }
         throw new Error(res.error || 'Onbekende fout');
       }
       if (navigator.vibrate) navigator.vibrate(60);
-      show('ok', 'Synchronisatie gestart', 'Nieuwe wandelingen staan binnen enkele minuten in je sheet.');
+      show('ok', 'Synchronisatie gestart', 'Ik hou je sheet in de gaten en meld het hier zodra er een nieuwe wandeling staat.');
+      watchWalks(basePromise);
       cooldown = true;
       setTimeout(function () { cooldown = false; goState(); }, 8000);
     }).catch(function (e) {
