@@ -210,6 +210,38 @@ function getShoesList() {
 
 
 /*
+ * Versleten schoenen (lang indrukken in de app). De lijst staat in Script Properties,
+ * zodat ze op al je toestellen hetzelfde is. Versleten schoenen blijven gewoon in het
+ * tabblad Schoenen staan en tellen hun kilometers verder mee.
+ */
+function getDeadShoes_() {
+  try {
+    const list = JSON.parse(PropertiesService.getScriptProperties().getProperty('SCHOENEN_VERSLETEN') || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+
+function setShoeDead_(name, dead) {
+  name = String(name || '').trim();
+  if (!name || name === 'BLANCO') return;
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const list = getDeadShoes_().filter(function(n) { return n !== name; });
+    if (dead) list.push(name);
+    PropertiesService.getScriptProperties().setProperty('SCHOENEN_VERSLETEN', JSON.stringify(list));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+/*
  * Geeft per schoen de totale kilometers terug aan de webapp
  * (Schoenen!A = naam, Schoenen!B = kilometers). BLANCO wordt overgeslagen.
  */
@@ -615,7 +647,12 @@ function handleApi_(p) {
     }
 
     if (p.action === 'shoes') {
-      return createJsonResponse({ success: true, shoes: getShoesList() });
+      return createJsonResponse({ success: true, shoes: getShoesList(), dead: getDeadShoes_() });
+    }
+
+    if (p.action === 'dead') {
+      setShoeDead_(p.shoe, p.value === true || p.value === 'true');
+      return createJsonResponse({ success: true, dead: getDeadShoes_() });
     }
 
     if (p.action === 'totals') {
