@@ -389,7 +389,7 @@
 
   // Volgorde van de tabbladen (te verslepen). Het eerste tabblad is het startscherm.
   var TAB_IDS = { shoes: 'tabShoes', walks: 'tabWalks', stats: 'tabStats' };
-  var order = ['shoes', 'walks', 'stats'];
+  var order = ['stats', 'walks', 'shoes'];
   try {
     var savedOrder = JSON.parse(store('order') || 'null');
     if (savedOrder && savedOrder.length === 3 && order.every(function (k) { return savedOrder.indexOf(k) > -1; })) order = savedOrder;
