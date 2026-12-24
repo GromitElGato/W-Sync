@@ -245,11 +245,13 @@
   .walk {
     background: var(--paper); border: 5px solid var(--ink); border-radius: 18px;
     padding: 11px 20px; margin-bottom: 16px;
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
   }
+  .walk > div:first-child { min-width: 0; }
   .walk .d { font-weight: 900; font-size: 1.9rem; line-height: 1.2; }
-  .walk .m { font-weight: 800; font-size: 1.75rem; margin-top: 4px; }
-  .walk .p { display: flex; align-items: center; gap: 8px; margin-top: 3px; font-weight: 700; font-size: 1.6rem; }
+  .walk .m { font-weight: 800; font-size: 1.75rem; margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 22px; }
+  .walk .p { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; font-size: 1.6rem; }
+  .walk .p span { min-width: 0; overflow-wrap: anywhere; }
   .walk .p svg { width: 15px; height: 20px; flex: none; display: block; }
   .open {
     flex: none; display: inline-flex; align-items: center; gap: 8px;
@@ -672,7 +674,9 @@
     d.textContent = pw.date.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     var m = document.createElement('div'); m.className = 'm';
     var km = (Number(w.m) / 1000).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' km';
-    m.textContent = (pw.time ? pw.time + ' \u00B7 ' : '') + km;
+    var mt = document.createElement('span'); mt.className = 'mt2';
+    mt.textContent = (pw.time ? pw.time + ' \u00B7 ' : '') + km;
+    m.appendChild(mt);
     left.appendChild(d); left.appendChild(m);
     // Eerst de plaats uit kolom "Plaats" van de sheet, anders afgeleid uit de naam; "-" betekent: geen plaats
     var place = (w.p && w.p !== '-') ? w.p : placeFrom(w.n);
@@ -686,7 +690,7 @@
       pp.setAttribute('fill-rule', 'evenodd');
       pin.appendChild(pp); pl.appendChild(pin);
       var pt = document.createElement('span'); pt.textContent = place; pl.appendChild(pt);
-      left.appendChild(pl);
+      m.appendChild(pl);
     }
     card.appendChild(left);
 
