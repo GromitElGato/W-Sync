@@ -255,8 +255,8 @@
     background: #333; color: #fff; border-radius: 12px; padding: 5px 14px;
     font-weight: 800; font-size: 1.6rem; line-height: 1.25;
   }
-  .walk .chip.tm { background: #002fa7; }
-  .walk .chip.km { background: #e0245e; font-weight: 900; }
+  .walk .chip.tm { background: #e0245e; }
+  .walk .chip.km { background: #002fa7; font-weight: 900; }
   .walk .chip.pl { background: #00875a; }
   .walk .chip span { min-width: 0; overflow-wrap: anywhere; }
   .open {
@@ -680,9 +680,8 @@
     if (!ok(sec) && ok(sec / 60)) sec = sec / 60;
     var min = Math.round(sec / 60);
     if (min < 1) return '';
-    if (min < 60) return min + ' min';
-    var h = Math.floor(min / 60), mm = min % 60;
-    return h + ' u ' + (mm < 10 ? '0' : '') + mm + ' min';
+    function two(x) { return (x < 10 ? '0' : '') + x; }
+    return two(Math.floor(min / 60)) + ':' + two(min % 60);
   }
 
   function walkCard(w) {
@@ -700,10 +699,10 @@
       var t = document.createElement('span'); t.textContent = text; c.appendChild(t);
       m.appendChild(c);
     }
-    var dur = durText(w);
-    if (dur) chip('tm', dur);
     var km = (Number(w.m) / 1000).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' km';
     chip('km', km);
+    var dur = durText(w);
+    if (dur) chip('tm', dur);
     left.appendChild(d); left.appendChild(m);
     // Eerst de plaats uit kolom "Plaats" van de sheet, anders afgeleid uit de naam; "-" betekent: geen plaats
     var place = (w.p && w.p !== '-') ? w.p : placeFrom(w.n);
