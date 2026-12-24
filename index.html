@@ -312,20 +312,22 @@
   }
   .mt { gap: 6px; }
   .mkm { flex: none; color: #fff; font-weight: 900; font-size: 1.65rem; text-transform: none; white-space: nowrap; margin-left: 10px; }
-  .msel {
-    -webkit-appearance: none; appearance: none; color: #fff; border: 3px solid rgba(255,255,255,.35); border-radius: 12px;
-    background-color: rgba(255,255,255,.14);
+  .mw {
+    position: relative; flex: none; display: inline-flex; border-radius: 12px;
+    border: 3px solid #5b5b5b; background-color: #2c2c2c;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");
     background-repeat: no-repeat; background-position: right 8px center; background-size: 20px 20px;
-    font: inherit; font-weight: 900; font-size: 2rem; text-transform: capitalize; text-align: left;
-    padding: 6px 28px 6px 10px; margin: 0; cursor: pointer; flex: none;
-    opacity: 1; -webkit-text-fill-color: #fff; text-shadow: none;
+    -webkit-tap-highlight-color: transparent;
   }
-  .msel:disabled, .msel:focus, .msel:active { color: #fff; opacity: 1; -webkit-text-fill-color: #fff; }
-  .msel:focus, .msel:active { background-color: rgba(255,255,255,.14); border-color: rgba(255,255,255,.35); outline: none; }
-  .msel:focus-visible { outline: 5px solid var(--orange); outline-offset: -2px; }
+  .msel {
+    -webkit-appearance: none; appearance: none; color: #fff; background: transparent; border: 0; border-radius: 9px;
+    font: inherit; font-weight: 900; font-size: 2rem; text-transform: capitalize; text-align: left;
+    padding: 6px 28px 6px 10px; margin: 0; cursor: pointer; min-width: 0;
+    opacity: 1; -webkit-text-fill-color: #fff; text-shadow: none; outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
   .msel option { color: #000; background: #fff; font-size: 1.5rem; text-transform: capitalize; }
-  .msel:focus-visible { outline: 5px solid var(--orange); outline-offset: -2px; }
+  .mw:has(.msel:focus-visible) { outline: 5px solid var(--orange); outline-offset: 0; }
   .empty { font-weight: 800; font-size: 1.5rem; text-align: center; padding: 20px 0; }
   [hidden] { display: none !important; }
 </style>
@@ -364,7 +366,7 @@
   <div id="walkview" hidden>
     <div class="mnav">
       <button class="arr" id="mnewer" type="button" aria-label="Volgende maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
-      <div class="mt"><select class="msel" id="msel" aria-label="Maand"></select><select class="msel" id="ysel" aria-label="Jaar"></select><span class="mkm" id="mkm" aria-label="Kilometers in deze maand"></span></div>
+      <div class="mt"><span class="mw"><select class="msel" id="msel" aria-label="Maand"></select></span><span class="mw"><select class="msel" id="ysel" aria-label="Jaar"></select></span><span class="mkm" id="mkm" aria-label="Kilometers in deze maand"></span></div>
       <button class="arr" id="molder" type="button" aria-label="Vorige maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
     </div>
     <div id="walklist"></div>
