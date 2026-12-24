@@ -244,23 +244,29 @@
   .intro:empty { display: none; }
   .walk {
     background: var(--paper); border: 5px solid var(--ink); border-radius: 18px;
-    padding: 11px 20px; margin-bottom: 16px;
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+    padding: 16px 20px; margin-bottom: 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 18px;
   }
   .walk > div:first-child { min-width: 0; }
   .walk .d { font-weight: 900; font-size: 1.9rem; line-height: 1.2; }
-  .walk .m { font-weight: 800; font-size: 1.75rem; margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 22px; }
-  .walk .p { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; font-size: 1.6rem; }
-  .walk .p span { min-width: 0; overflow-wrap: anywhere; }
-  .walk .p svg { width: 15px; height: 20px; flex: none; display: block; }
+  .walk .m { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+  .walk .chip {
+    display: inline-flex; align-items: center; gap: 8px; min-width: 0;
+    background: #333; color: #fff; border-radius: 12px; padding: 5px 14px;
+    font-weight: 800; font-size: 1.6rem; line-height: 1.25;
+  }
+  .walk .chip.tm { background: #002fa7; }
+  .walk .chip.km { background: #e0245e; font-weight: 900; }
+  .walk .chip.pl { background: #00875a; }
+  .walk .chip span { min-width: 0; overflow-wrap: anywhere; }
   .open {
     flex: none; display: inline-flex; align-items: center; gap: 8px;
     background: var(--orange); color: var(--ink); text-decoration: none;
-    border: 4px solid var(--ink); border-radius: 14px; padding: 10px 12px;
+    border: 4px solid var(--ink); border-radius: 14px; padding: 16px 16px;
     font-weight: 900; font-size: 1.5rem; text-transform: uppercase; letter-spacing: .04em;
     box-shadow: 0 4px 0 var(--ink);
   }
-  .open svg { width: 22px; height: 22px; display: block; }
+  .open svg { width: 24px; height: 24px; display: block; }
   .morerow { display: flex; justify-content: center; gap: 14px; margin-top: 8px; }
   .open.more { display: flex; margin: 0; padding: 16px 26px; font: inherit; font-weight: 900; font-size: 1.15rem; text-transform: uppercase; letter-spacing: .04em; cursor: pointer; }
   .open:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
@@ -673,25 +679,20 @@
     var d = document.createElement('div'); d.className = 'd';
     d.textContent = pw.date.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     var m = document.createElement('div'); m.className = 'm';
+    var ns0 = 'http://www.w3.org/2000/svg';
+    function chip(cls, text, ic) {
+      var c = document.createElement('div'); c.className = 'chip ' + cls;
+      if (ic) c.appendChild(ic);
+      var t = document.createElement('span'); t.textContent = text; c.appendChild(t);
+      m.appendChild(c);
+    }
+    if (pw.time) chip('tm', pw.time);
     var km = (Number(w.m) / 1000).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' km';
-    var mt = document.createElement('span'); mt.className = 'mt2';
-    mt.textContent = (pw.time ? pw.time + ' \u00B7 ' : '') + km;
-    m.appendChild(mt);
+    chip('km', km);
     left.appendChild(d); left.appendChild(m);
     // Eerst de plaats uit kolom "Plaats" van de sheet, anders afgeleid uit de naam; "-" betekent: geen plaats
     var place = (w.p && w.p !== '-') ? w.p : placeFrom(w.n);
-    if (place) {
-      var pl = document.createElement('div'); pl.className = 'p';
-      var ns0 = 'http://www.w3.org/2000/svg';
-      var pin = document.createElementNS(ns0, 'svg');
-      pin.setAttribute('viewBox', '0 0 24 32'); pin.setAttribute('fill', '#111'); pin.setAttribute('aria-hidden', 'true');
-      var pp = document.createElementNS(ns0, 'path');
-      pp.setAttribute('d', 'M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0zm0 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10z');
-      pp.setAttribute('fill-rule', 'evenodd');
-      pin.appendChild(pp); pl.appendChild(pin);
-      var pt = document.createElement('span'); pt.textContent = place; pl.appendChild(pt);
-      m.appendChild(pl);
-    }
+    if (place) chip('pl', place);
     card.appendChild(left);
 
     var li = linkInfo(w.u);
