@@ -259,6 +259,8 @@
   .walk .chip.km { background: #002fa7; font-weight: 900; }
   .walk .chip.pl { background: #00875a; }
   .walk .chip span { min-width: 0; overflow-wrap: anywhere; }
+  .walk .chip .part { white-space: nowrap; }
+  .walk .chip .part i { font-style: normal; margin-left: .07em; }
   .open {
     flex: none; display: inline-flex; align-items: center; gap: 8px;
     background: var(--orange); color: var(--ink); text-decoration: none;
@@ -678,10 +680,10 @@
     if (!isFinite(sec) || sec <= 0) return '';
     function ok(x) { if (!km) return true; var v = km / (x / 3600); return v >= 1.5 && v <= 9; }
     if (!ok(sec) && ok(sec / 60)) sec = sec / 60;
-    var min = Math.round(sec / 60);
-    if (min < 1) return '';
-    function two(x) { return (x < 10 ? '0' : '') + x; }
-    return two(Math.floor(min / 60)) + ':' + two(min % 60);
+    var t = Math.round(sec);
+    var parts = [[Math.floor(t / 3600), 'u'], [Math.floor(t % 3600 / 60), 'm'], [t % 60, 's']];
+    // Onderdelen die nul zijn, vallen weg
+    return parts.filter(function (x) { return x[0]; }).map(function (x) { return x[0] + x[1]; }).join(' ');
   }
 
   function walkCard(w) {
@@ -702,7 +704,17 @@
     var km = (Number(w.m) / 1000).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' km';
     chip('km', km);
     var dur = durText(w);
-    if (dur) chip('tm', dur);
+    if (dur) {
+      chip('tm', '');
+      // Elk getal blijft met zijn letter samen, met een heel kleine ruimte ertussen
+      var box = m.lastChild.lastChild;
+      dur.split(' ').forEach(function (part, i) {
+        if (i) box.appendChild(document.createTextNode(' '));
+        var n = document.createElement('span'); n.className = 'part'; n.textContent = part.slice(0, -1);
+        var u = document.createElement('i'); u.textContent = part.slice(-1);
+        n.appendChild(u); box.appendChild(n);
+      });
+    }
     left.appendChild(d); left.appendChild(m);
     // Eerst de plaats uit kolom "Plaats" van de sheet, anders afgeleid uit de naam; "-" betekent: geen plaats
     var place = (w.p && w.p !== '-') ? w.p : placeFrom(w.n);
