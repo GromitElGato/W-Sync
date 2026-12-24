@@ -248,8 +248,8 @@
     display: flex; align-items: center; justify-content: space-between; gap: 18px;
   }
   .walk > div:first-child { min-width: 0; }
-  .walk .d { font-weight: 900; font-size: 1.9rem; line-height: 1.2; }
-  .walk .m { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+  .walk .d { font-weight: 900; font-size: 1.9rem; line-height: 1.2; white-space: nowrap; }
+  .walk .m { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; }
   .walk .chip {
     display: inline-flex; align-items: center; gap: 8px; min-width: 0;
     background: #333; color: #fff; border-radius: 12px; padding: 5px 14px;
@@ -671,13 +671,27 @@
     return t.length > 1 && t.length <= 40 ? t : '';
   }
 
+  // Totale duur uit kolom "Tijd". Oudere rijen zijn soms als mm:ss getypt maar door de sheet als uu:mm gelezen;
+  // dan is de afgelegde snelheid onmogelijk en delen we door 60.
+  function durText(w) {
+    var sec = Number(w.s), km = (Number(w.m) || 0) / 1000;
+    if (!isFinite(sec) || sec <= 0) return '';
+    function ok(x) { if (!km) return true; var v = km / (x / 3600); return v >= 1.5 && v <= 9; }
+    if (!ok(sec) && ok(sec / 60)) sec = sec / 60;
+    var min = Math.round(sec / 60);
+    if (min < 1) return '';
+    if (min < 60) return min + ' min';
+    var h = Math.floor(min / 60), mm = min % 60;
+    return h + ' u ' + (mm < 10 ? '0' : '') + mm + ' min';
+  }
+
   function walkCard(w) {
     var pw = parseWalk(w.d);
     if (!pw) return null;
     var card = document.createElement('div'); card.className = 'walk';
     var left = document.createElement('div');
     var d = document.createElement('div'); d.className = 'd';
-    d.textContent = pw.date.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    d.textContent = pw.date.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + (pw.time ? ', ' + pw.time : '');
     var m = document.createElement('div'); m.className = 'm';
     var ns0 = 'http://www.w3.org/2000/svg';
     function chip(cls, text, ic) {
@@ -686,7 +700,8 @@
       var t = document.createElement('span'); t.textContent = text; c.appendChild(t);
       m.appendChild(c);
     }
-    if (pw.time) chip('tm', pw.time);
+    var dur = durText(w);
+    if (dur) chip('tm', dur);
     var km = (Number(w.m) / 1000).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' km';
     chip('km', km);
     left.appendChild(d); left.appendChild(m);
@@ -712,6 +727,22 @@
       svg.appendChild(path); a.appendChild(svg); card.appendChild(a);
     }
     return card;
+  }
+
+  // Datum + starttijd moeten op één regel naast de OPEN-knop passen. Zo nodig gaat het lettertype
+  // voor alle kaarten van deze maand samen een tikje kleiner, zodat ze onderling gelijk blijven.
+  function fitDates(box) {
+    var ds = Array.prototype.slice.call(box.querySelectorAll('.walk .d'));
+    if (!ds.length) return;
+    ds.forEach(function (d) { d.style.fontSize = ''; d.style.whiteSpace = ''; });
+    if (!ds[0].clientWidth) return;
+    var px = parseFloat(getComputedStyle(ds[0]).fontSize);
+    function over() { return ds.some(function (d) { return d.scrollWidth > d.clientWidth + 1; }); }
+    while (px > 22 && over()) {
+      px -= 0.5;
+      ds.forEach(function (d) { d.style.fontSize = px + 'px'; });
+    }
+    if (over()) ds.forEach(function (d) { d.style.whiteSpace = 'normal'; });
   }
 
   function renderWalks() {
@@ -754,6 +785,7 @@
       var c = walkCard(w);
       if (c) { box.appendChild(c); shown++; }
     });
+    fitDates(box);
     if (!shown) {
       var e = document.createElement('div'); e.className = 'empty';
       e.textContent = 'Geen wandelingen in deze maand.';

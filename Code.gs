@@ -369,6 +369,9 @@ function getWalks() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const tz = ss.getSpreadsheetTimeZone();
   const out = [];
+  // Nulpunt van sheet-duurcellen (30 dec 1899) in de tijdzone van de sheet
+  let epochMs = 0;
+  try { epochMs = Utilities.parseDate('1899-12-30 00:00:00', tz, 'yyyy-MM-dd HH:mm:ss').getTime(); } catch (e) { epochMs = Date.UTC(1899, 11, 30); }
 
   ss.getSheets().forEach(function(sh) {
     const tabName = sh.getName().trim();
@@ -379,8 +382,19 @@ function getWalks() {
     if (lastRow < 2) return;
 
     const n = lastRow - 1;
-    const vals = sh.getRange(2, 1, n, 3).getValues();
+    const vals = sh.getRange(2, 1, n, 4).getValues();
+    const durDisp = sh.getRange(2, 4, n, 1).getDisplayValues();
     const lastCol = sh.getLastColumn();
+
+    // Kolom "Plaats": zoek op de naam in de kopregel (staat per jaartab op een andere plek)
+    let placeCol = -1;
+    if (lastCol >= 1) {
+      const head = sh.getRange(1, 1, 1, lastCol).getValues()[0];
+      for (let c = 0; c < head.length; c++) {
+        if (String(head[c]).trim().toLowerCase() === 'plaats') { placeCol = c; break; }
+      }
+    }
+    const places = placeCol >= 0 ? sh.getRange(2, placeCol + 1, n, 1).getValues() : null;
     const rich = lastCol >= 4 ? sh.getRange(2, 4, n, lastCol - 3).getRichTextValues() : null;
     const forms = lastCol >= 4 ? sh.getRange(2, 4, n, lastCol - 3).getFormulas() : null;
 
@@ -393,14 +407,50 @@ function getWalks() {
         d: Utilities.formatDate(date, tz, "yyyy-MM-dd'T'HH:mm"),
         m: parseDistanceCell_(vals[i][2], year),
         n: String(vals[i][1] || '').trim(),
-        u: rich ? linkFromRow_(rich[i], forms[i]) : ''
+        u: rich ? linkFromRow_(rich[i], forms[i]) : '',
+        p: places ? String(places[i][0] || '').trim() : '',
+        s: durationSeconds_(vals[i][3], durDisp[i][0], epochMs)
       });
     }
   });
 
   out.sort(function(a, b) { return b.t - a.t; });
 
-  return out.map(function(w) { return { d: w.d, m: w.m, n: w.n, u: w.u }; });
+  return out.map(function(w) { return { d: w.d, m: w.m, n: w.n, u: w.u, p: w.p, s: w.s }; });
+}
+
+
+/*
+ * Duur van een wandeling (kolom "Tijd") in seconden, of null.
+ * Ondersteunt duurcellen ([h]:mm:ss), tijdcellen (h:mm), getallen (dagfractie)
+ * en tekst zoals "1 hour, 25 minutes, 57 seconds" of "1:25:57".
+ */
+function durationSeconds_(v, disp, epochMs) {
+  const d = String(disp || '').trim();
+  if (v instanceof Date) {
+    let m = d.match(/^(\d+):(\d{2}):(\d{2})$/);
+    if (m) return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+    m = d.match(/^(\d+):(\d{2})$/);
+    if (m) {
+      const hh = Number(m[1]), mm = Number(m[2]);
+      const totalH = (v.getTime() - epochMs) / 3600000;
+      const days = Math.max(0, Math.round((totalH - hh - mm / 60) / 24));
+      return (days * 24 + hh) * 3600 + mm * 60;
+    }
+    const sec = Math.round((v.getTime() - epochMs) / 1000);
+    return sec > 0 ? sec : null;
+  }
+  if (typeof v === 'number') return v > 0 ? Math.round(v * 86400) : null;
+
+  const t = String(v || '').trim();
+  if (!t) return null;
+  const hm = t.match(/^(\d+):(\d{2})(?::(\d{2}))?$/);
+  if (hm) return Number(hm[1]) * 3600 + Number(hm[2]) * 60 + Number(hm[3] || 0);
+  const h = t.match(/(\d+)\s*(?:hours?|uur|uren|h)\b/i);
+  const mi = t.match(/(\d+)\s*(?:minutes?|minuten|minuut|min)\b/i);
+  const se = t.match(/(\d+)\s*(?:seconds?|seconden|seconde|sec|s)\b/i);
+  if (!h && !mi && !se) return null;
+  return (h ? Number(h[1]) * 3600 : 0) + (mi ? Number(mi[1]) * 60 : 0) + (se ? Number(se[1]) : 0);
 }
 
 
