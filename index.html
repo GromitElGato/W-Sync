@@ -322,8 +322,9 @@
     opacity: 1; -webkit-text-fill-color: #fff; text-shadow: none;
   }
   .msel:disabled, .msel:focus, .msel:active { color: #fff; opacity: 1; -webkit-text-fill-color: #fff; }
+  .msel:focus, .msel:active { background-color: rgba(255,255,255,.14); border-color: rgba(255,255,255,.35); outline: none; }
+  .msel:focus-visible { outline: 5px solid var(--orange); outline-offset: -2px; }
   .msel option { color: #000; background: #fff; font-size: 1.5rem; text-transform: capitalize; }
-  .msel:active { background: #333; }
   .msel:focus-visible { outline: 5px solid var(--orange); outline-offset: -2px; }
   .empty { font-weight: 800; font-size: 1.5rem; text-align: center; padding: 20px 0; }
   [hidden] { display: none !important; }
@@ -978,8 +979,8 @@
   }
   arrow('molder', -1, 0);          // rechts: lang = oudste maand
   arrow('mnewer', 1, 1e9);         // links: lang = huidige maand
-  $('msel').onchange = function () { viewIdx = monthIdx(+$('ysel').value, +this.value); renderWalks(); };
-  $('ysel').onchange = function () { viewIdx = monthIdx(+this.value, +$('msel').value); renderWalks(); };
+  $('msel').onchange = function () { viewIdx = monthIdx(+$('ysel').value, +this.value); renderWalks(); this.blur(); };
+  $('ysel').onchange = function () { viewIdx = monthIdx(+this.value, +$('msel').value); renderWalks(); this.blur(); };
 
   // ---------- acties ----------
   function loadShoes() {
