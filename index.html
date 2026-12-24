@@ -319,7 +319,9 @@
     background-repeat: no-repeat; background-position: right 8px center; background-size: 20px 20px;
     font: inherit; font-weight: 900; font-size: 2rem; text-transform: capitalize; text-align: left;
     padding: 6px 28px 6px 10px; margin: 0; cursor: pointer; flex: none;
+    opacity: 1; -webkit-text-fill-color: #fff; text-shadow: none;
   }
+  .msel:disabled, .msel:focus, .msel:active { color: #fff; opacity: 1; -webkit-text-fill-color: #fff; }
   .msel option { color: #000; background: #fff; font-size: 1.5rem; text-transform: capitalize; }
   .msel:active { background: #333; }
   .msel:focus-visible { outline: 5px solid var(--orange); outline-offset: -2px; }
