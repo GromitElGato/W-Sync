@@ -338,10 +338,14 @@
   }
   .msel option { color: #000; background: #fff; font-size: 1.5rem; text-transform: capitalize; }
   .mw:has(.msel:focus-visible) { outline: 5px solid var(--orange); outline-offset: 0; }
-  .sortbtn { flex: none; position: relative; box-sizing: border-box; width: 76px; height: 76px; margin-left: auto; margin-right: 20px; display: grid; place-items: center; border: 5px solid var(--ink); border-radius: 50%; color: var(--ink); }
+  .sortbtn { flex: none; position: relative; box-sizing: border-box; width: 76px; height: 76px; margin-left: auto; margin-right: -10px; display: grid; place-items: center; border: 5px solid var(--ink); border-radius: 50%; color: var(--ink); }
   .sortbtn svg { width: 38px; height: 38px; }
   .sortbtn + .sync { margin-left: 0; }
   .sortbtn[hidden] + .sync { margin-left: auto; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input { -webkit-user-select: text; user-select: text; }
+  .open.inv { background: var(--ink); color: var(--orange); }
+  .open.inv svg { stroke: var(--orange); }
   .sortsel { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font: inherit; font-size: 1.5rem; cursor: pointer; }
   .sortsel option { color: #000; background: #fff; }
   .sortbtn:has(.sortsel:focus-visible) { outline: 5px solid var(--orange); }
@@ -700,6 +704,42 @@
     return parts.filter(function (x) { return x[0]; }).map(function (x) { return x[0] + x[1]; }).join(' ');
   }
 
+  // 10 seconden ingedrukt houden keert de kleuren van de Open-knop om (en nog eens: weer terug).
+  // De keuze wordt in Apps Script bewaard en is dus op al je toestellen hetzelfde.
+  function holdToInvert(a, w) {
+    var t = null, held = false;
+    function cancel() { clearTimeout(t); }
+    function apply(on) {
+      walkData.forEach(function (x) { if (x.d === w.d && x.m === w.m) x.i = on ? 1 : 0; });
+      w.i = on ? 1 : 0;
+      store('walks', JSON.stringify(walkData));
+      renderWalks();
+    }
+    function save() {
+      var on = !w.i;
+      apply(on);
+      api({ action: 'mark', id: w.d + '|' + w.m, value: on }).then(function (res) {
+        if (!res.success) throw new Error(res.error);
+      }).catch(function () {
+        apply(!on);
+        var st = $('walkstatus'); st.textContent = 'Markering niet opgeslagen. Probeer opnieuw.';
+      });
+    }
+    a.classList.toggle('inv', !!w.i);
+    a.draggable = false;
+    a.addEventListener('pointerdown', function () {
+      held = false; cancel();
+      t = setTimeout(function () {
+        held = true;
+        if (navigator.vibrate) navigator.vibrate(60);
+        save();
+      }, 10000);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { a.addEventListener(n, cancel); });
+    a.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    a.addEventListener('click', function (e) { if (held) { e.preventDefault(); held = false; } });
+  }
+
   function walkCard(w) {
     var pw = parseWalk(w.d);
     if (!pw) return null;
@@ -750,6 +790,7 @@
       svg.setAttribute('aria-hidden', 'true');
       var path = document.createElementNS(ns, 'path'); path.setAttribute('d', 'M7 17L17 7M8 7h9v9');
       svg.appendChild(path); a.appendChild(svg); card.appendChild(a);
+      holdToInvert(a, w);
     }
     return card;
   }
