@@ -338,6 +338,12 @@
   }
   .msel option { color: #000; background: #fff; font-size: 1.5rem; text-transform: capitalize; }
   .mw:has(.msel:focus-visible) { outline: 5px solid var(--orange); outline-offset: 0; }
+  .sortbar { display: flex; justify-content: flex-end; margin: -12px 6px 12px; }
+  .sortbtn { position: relative; display: flex; align-items: center; gap: 8px; min-height: 48px; font-weight: 800; font-size: 1.35rem; color: var(--ink); border-radius: 9px; }
+  .sortbtn svg { width: 22px; height: 22px; }
+  .sortsel { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font: inherit; font-size: 1.5rem; cursor: pointer; }
+  .sortsel option { color: #000; background: #fff; }
+  .sortbtn:has(.sortsel:focus-visible) { outline: 5px solid var(--orange); }
   .empty { font-weight: 800; font-size: 1.5rem; text-align: center; padding: 20px 0; }
   [hidden] { display: none !important; }
 </style>
@@ -379,6 +385,12 @@
       <div class="mt"><span class="mw"><select class="msel" id="msel" aria-label="Maand"></select></span><span class="mw"><select class="msel" id="ysel" aria-label="Jaar"></select></span><span class="mkm" id="mkm" aria-label="Kilometers in deze maand"></span></div>
       <button class="arr" id="molder" type="button" aria-label="Vorige maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
     </div>
+    <div class="sortbar"><span class="sortbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg><span id="sortlbl" aria-hidden="true"></span><select class="sortsel" id="sortsel" aria-label="Volgorde van de wandelingen">
+      <option value="old">Oudste eerst</option>
+      <option value="new">Nieuwste eerst</option>
+      <option value="short">Kortste eerst</option>
+      <option value="long">Langste eerst</option>
+    </select></span></div>
     <div id="walklist"></div>
     <div class="status" id="walkstatus" role="status" aria-live="polite"></div>
   </div>
@@ -787,8 +799,14 @@
       var pw = parseWalk(w.d);
       if (pw && monthIdx(pw.date.getFullYear(), pw.date.getMonth()) === viewIdx) list.push(w);
     });
-    // walkData staat van recent naar oud. Altijd tonen van oud naar recent.
+    // walkData staat van recent naar oud. Eerst omdraaien, dan de gekozen volgorde toepassen.
     list.reverse();
+    var sort = $('sortsel').value;
+    $('sortlbl').textContent = $('sortsel').options[$('sortsel').selectedIndex].text;
+    if (sort === 'new') list.reverse();
+    if (sort === 'short' || sort === 'long') {
+      list.sort(function (a, b) { return ((Number(a.m) || 0) - (Number(b.m) || 0)) * (sort === 'short' ? 1 : -1); });
+    }
     var monthKm = 0;
     list.forEach(function (w) { monthKm += (Number(w.m) || 0) / 1000; });
     $('mkm').textContent = fmtKm(monthKm);
@@ -1029,6 +1047,9 @@
   }
   arrow('molder', -1, 0);          // rechts: lang = oudste maand
   arrow('mnewer', 1, 1e9);         // links: lang = huidige maand
+  $('sortsel').value = store('sort') || 'old';
+  if (!$('sortsel').value) $('sortsel').value = 'old';
+  $('sortsel').onchange = function () { store('sort', this.value); renderWalks(); this.blur(); };
   $('msel').onchange = function () { viewIdx = monthIdx(+$('ysel').value, +this.value); renderWalks(); this.blur(); };
   $('ysel').onchange = function () { viewIdx = monthIdx(+this.value, +$('msel').value); renderWalks(); this.blur(); };
 
