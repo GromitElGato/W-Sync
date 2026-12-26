@@ -338,9 +338,10 @@
   }
   .msel option { color: #000; background: #fff; font-size: 1.5rem; text-transform: capitalize; }
   .mw:has(.msel:focus-visible) { outline: 5px solid var(--orange); outline-offset: 0; }
-  .sortbar { display: flex; justify-content: flex-end; margin: -12px 6px 12px; }
-  .sortbtn { position: relative; display: flex; align-items: center; gap: 8px; min-height: 48px; font-weight: 800; font-size: 1.35rem; color: var(--ink); border-radius: 9px; }
-  .sortbtn svg { width: 22px; height: 22px; }
+  .sortbtn { flex: none; position: relative; box-sizing: border-box; width: 76px; height: 76px; margin-left: auto; margin-right: 20px; display: grid; place-items: center; border: 5px solid var(--ink); border-radius: 50%; color: var(--ink); }
+  .sortbtn svg { width: 38px; height: 38px; }
+  .sortbtn + .sync { margin-left: 0; }
+  .sortbtn[hidden] + .sync { margin-left: auto; }
   .sortsel { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font: inherit; font-size: 1.5rem; cursor: pointer; }
   .sortsel option { color: #000; background: #fff; }
   .sortbtn:has(.sortsel:focus-visible) { outline: 5px solid var(--orange); }
@@ -353,6 +354,12 @@
   <span class="topfill"></span>
   <div class="topin">
     <h2 id="lbl">Kies je schoenen.</h2>
+    <span class="sortbtn" id="sortbtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg><select class="sortsel" id="sortsel" aria-label="Volgorde van de wandelingen">
+      <option value="old">Oudste eerst</option>
+      <option value="new">Nieuwste eerst</option>
+      <option value="short">Kortste eerst</option>
+      <option value="long">Langste eerst</option>
+    </select></span>
     <button class="sync" id="go" type="button" disabled aria-label="Synchroniseren (houd 2 seconden ingedrukt)"><span class="lbl" id="golbl"></span></button>
   </div>
   <div class="topwait" aria-hidden="true"><div class="topin"><h2>Synchronisatie<br>laden<span class="dots"><i></i><i></i><i></i></span></h2></div></div>
@@ -385,12 +392,6 @@
       <div class="mt"><span class="mw"><select class="msel" id="msel" aria-label="Maand"></select></span><span class="mw"><select class="msel" id="ysel" aria-label="Jaar"></select></span><span class="mkm" id="mkm" aria-label="Kilometers in deze maand"></span></div>
       <button class="arr" id="molder" type="button" aria-label="Vorige maand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
     </div>
-    <div class="sortbar"><span class="sortbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg><span id="sortlbl" aria-hidden="true"></span><select class="sortsel" id="sortsel" aria-label="Volgorde van de wandelingen">
-      <option value="old">Oudste eerst</option>
-      <option value="new">Nieuwste eerst</option>
-      <option value="short">Kortste eerst</option>
-      <option value="long">Langste eerst</option>
-    </select></span></div>
     <div id="walklist"></div>
     <div class="status" id="walkstatus" role="status" aria-live="polite"></div>
   </div>
@@ -491,6 +492,7 @@
     $('appview').hidden = t !== 'shoes';
     $('bar').hidden = false;
     $('walkview').hidden = t !== 'walks';
+    $('sortbtn').hidden = t !== 'walks';
     $('statsview').hidden = t !== 'stats';
     $('go').hidden = false;
     $('go').setAttribute('aria-label', t === 'shoes' ? 'Synchroniseren (houd 2 seconden ingedrukt)' : 'Vernieuwen vanuit je sheet');
@@ -802,7 +804,6 @@
     // walkData staat van recent naar oud. Eerst omdraaien, dan de gekozen volgorde toepassen.
     list.reverse();
     var sort = $('sortsel').value;
-    $('sortlbl').textContent = $('sortsel').options[$('sortsel').selectedIndex].text;
     if (sort === 'new') list.reverse();
     if (sort === 'short' || sort === 'long') {
       list.sort(function (a, b) { return ((Number(a.m) || 0) - (Number(b.m) || 0)) * (sort === 'short' ? 1 : -1); });
